@@ -169,8 +169,8 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
 
     private void renderSword(
         ZenithProjectile entity, int swordType, double progressAngle,
-        double distance, Quaternion[] fixed, Vector3 normal
-        , double x, double y, double z,
+        double distance, Quaternion[] fixed,
+        Vector3 normal, double x, double y, double z,
         PoseStack.Pose pose, MultiBufferSource buffers) {
 
         swordPoses.last().pose().set(pose.pose());
@@ -191,8 +191,10 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
             renderItems[swordType] = stack;
         }
         BakedModel model = itemRenderer.getModel(stack, entity.level(), null, entity.getId());
-        itemRenderer.render(stack, ItemDisplayContext.NONE, false, swordPoses, buffers,
-            LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, model);
+        itemRenderer.render(
+            stack, ItemDisplayContext.NONE, false, swordPoses, buffers,
+            LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, model
+        );
     }
 
     private void renderTrail(
@@ -603,7 +605,8 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
                     .setCullState(NO_CULL)
                     .setDepthTestState(LEQUAL_DEPTH_TEST)
                     .setWriteMaskState(COLOR_WRITE)
-                    .createCompositeState(false));
+                    .createCompositeState(false)
+            );
         }
     }
 

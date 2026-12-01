@@ -1,5 +1,6 @@
 package com.oceanscenery.zenith.data_gen;
 
+import com.oceanscenery.zenith.zenith_class.config.ZenithClientConfig;
 import com.oceanscenery.zenith.zenith_class.config.ZenithConfig;
 
 import com.oceanscenery.zenith.TheZenithMod;
@@ -52,6 +53,8 @@ public class ModLanguageProvider extends LanguageProvider {
             add("the_zenith_sword.configuration.replace_entity_class_pointer.tooltip", ZenithConfig.REPLACE_ENTITY_CLASS_POINTER_CH);
             add("the_zenith_sword.configuration.rescan_static_entity_containers", "周期复扫静态实体容器");
             add("the_zenith_sword.configuration.rescan_static_entity_containers.tooltip", ZenithConfig.RESCAN_STATIC_ENTITY_CONTAINERS_DESCRIPTION_CH);
+            add("the_zenith_sword.configuration.handheld_zenith_size", "手持天顶剑大小");
+            add("the_zenith_sword.configuration.handheld_zenith_size.tooltip", ZenithClientConfig.SIZE_OF_HANDHELD_ZENITH_ZH);
             add("the_zenith_sword.configuration.disable_knockback.tooltip","是否禁用击退");
             add("the_zenith_sword.configuration.render_offset.tooltip","将剑的轨迹在第一人称下的渲染向下偏移一格,以凸显轨道的弧形");
             add("the_zenith_sword.configuration.trail_angle","剑轨角度");
@@ -135,6 +138,8 @@ public class ModLanguageProvider extends LanguageProvider {
             add("the_zenith_sword.configuration.replace_entity_class_pointer.tooltip", ZenithConfig.REPLACE_ENTITY_CLASS_POINTER_EN);
             add("the_zenith_sword.configuration.rescan_static_entity_containers", "Rescan static entity containers");
             add("the_zenith_sword.configuration.rescan_static_entity_containers.tooltip", ZenithConfig.RESCAN_STATIC_ENTITY_CONTAINERS_DESCRIPTION_EN);
+            add("the_zenith_sword.configuration.handheld_zenith_size", "Held Zenith Sword Size");
+            add("the_zenith_sword.configuration.handheld_zenith_size.tooltip", ZenithClientConfig.SIZE_OF_HANDHELD_ZENITH_EN);
             add("the_zenith_sword.configuration.render","render settings");
             add("the_zenith_sword.configuration.render_offset","trail offset(1 block down)");
             add("the_zenith_sword.configuration.trail_angle","trail_angle");

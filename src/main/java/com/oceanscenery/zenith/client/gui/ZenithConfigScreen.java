@@ -59,6 +59,7 @@ public final class ZenithConfigScreen extends Screen {
         clientEntries.add(Entry.booleanEntry("render_offset", config.RENDER_OFFSET));
         clientEntries.add(Entry.doubleEntry("trail_angle", config.TRAIL_ANGLE, 80.0, 200.0));
         clientEntries.add(Entry.booleanEntry("block_interaction", config.BLOCK_INTERACTION));
+        clientEntries.add(Entry.doubleEntry("handheld_zenith_size", config.handheldZenithSize, 0.5, 10));
     }
 
     private void createServerEntries() {
@@ -120,24 +121,24 @@ public final class ZenithConfigScreen extends Screen {
         int actionWidth = Math.min(75, (footerWidth - 2 * TAB_GAP) / 3);
         int resetWidth = footerWidth - 2 * (actionWidth + TAB_GAP);
         addRenderableWidget(Button.builder(Component.translatable("controls.reset"), button -> resetVisibleEntries())
-                .bounds(footerX, footerY, resetWidth, CONTROL_HEIGHT)
-                .build())
-                .active = !visibleEntries.isEmpty();
+            .bounds(footerX, footerY, resetWidth, CONTROL_HEIGHT)
+            .build())
+            .active = !visibleEntries.isEmpty();
         addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
-                .bounds(footerX + resetWidth + TAB_GAP, footerY, actionWidth, CONTROL_HEIGHT)
-                .build());
+            .bounds(footerX + resetWidth + TAB_GAP, footerY, actionWidth, CONTROL_HEIGHT)
+            .build());
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> saveAndClose())
-                .bounds(footerX + footerWidth - actionWidth, footerY, actionWidth, CONTROL_HEIGHT)
-                .build());
+            .bounds(footerX + footerWidth - actionWidth, footerY, actionWidth, CONTROL_HEIGHT)
+            .build());
     }
 
     private void addTab(Page targetPage, int x, int width) {
         Button button = Button.builder(
-                        Component.translatable("the_zenith_sword.configuration." + targetPage.titleKey),
-                        pressed -> switchPage(targetPage)
-                )
-                .bounds(x, TAB_Y, width, CONTROL_HEIGHT)
-                .build();
+                Component.translatable("the_zenith_sword.configuration." + targetPage.titleKey),
+                pressed -> switchPage(targetPage)
+            )
+            .bounds(x, TAB_Y, width, CONTROL_HEIGHT)
+            .build();
         button.active = page != targetPage;
         addRenderableWidget(button);
     }
@@ -148,14 +149,14 @@ public final class ZenithConfigScreen extends Screen {
         int fittedHeight = rowCount > 1 ? (availableHeight - CONTROL_HEIGHT) / (rowCount - 1) : ROW_HEIGHT;
         rowHeight = Mth.clamp(fittedHeight, MIN_ROW_HEIGHT, ROW_HEIGHT);
         rowsPerPage = availableHeight >= CONTROL_HEIGHT
-                ? Math.min(rowCount, 1 + (availableHeight - CONTROL_HEIGHT) / rowHeight) : 0;
+            ? Math.min(rowCount, 1 + (availableHeight - CONTROL_HEIGHT) / rowHeight) : 0;
         firstRow = Mth.clamp(firstRow, 0, rowCount - rowsPerPage);
 
         scrollUp = null;
         scrollDown = null;
         boolean showScrollButtons = rowsPerPage > 0 && rowsPerPage < rowCount && availableHeight >= 2 * CONTROL_HEIGHT;
         int contentWidth = panelWidth - PANEL_PADDING * 2
-                - (showScrollButtons ? SCROLL_BUTTON_WIDTH + 4 : 0);
+            - (showScrollButtons ? SCROLL_BUTTON_WIDTH + 4 : 0);
         int contentX = panelX + PANEL_PADDING;
         int controlWidth = Math.min(190, contentWidth / 2);
         int labelWidth = contentWidth - controlWidth - LABEL_CONTROL_GAP;
@@ -167,9 +168,9 @@ public final class ZenithConfigScreen extends Screen {
         if (showScrollButtons) {
             int x = panelX + panelWidth - PANEL_PADDING - SCROLL_BUTTON_WIDTH;
             scrollUp = addRenderableWidget(Button.builder(Component.literal("▲"), button -> scrollRows(-1))
-                    .bounds(x, CONTENT_Y, SCROLL_BUTTON_WIDTH, CONTROL_HEIGHT).build());
+                .bounds(x, CONTENT_Y, SCROLL_BUTTON_WIDTH, CONTROL_HEIGHT).build());
             scrollDown = addRenderableWidget(Button.builder(Component.literal("▼"), button -> scrollRows(1))
-                    .bounds(x, CONTENT_Y + availableHeight - CONTROL_HEIGHT, SCROLL_BUTTON_WIDTH, CONTROL_HEIGHT).build());
+                .bounds(x, CONTENT_Y + availableHeight - CONTROL_HEIGHT, SCROLL_BUTTON_WIDTH, CONTROL_HEIGHT).build());
         }
         updateVisibleRows();
     }
@@ -200,8 +201,8 @@ public final class ZenithConfigScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (delta != 0 && rowsPerPage > 0 && rowsPerPage < visibleEntries.size()
-                && mouseX >= panelX && mouseX < panelX + panelWidth
-                && mouseY >= CONTENT_Y && mouseY < panelBottom) {
+            && mouseX >= panelX && mouseX < panelX + panelWidth
+            && mouseY >= CONTENT_Y && mouseY < panelBottom) {
             scrollRows(delta > 0 ? -1 : 1);
             return true;
         }
@@ -261,11 +262,11 @@ public final class ZenithConfigScreen extends Screen {
 
         if (visibleEntries.isEmpty() && page != Page.CLIENT) {
             graphics.drawCenteredString(
-                    font,
-                    Component.translatable("the_zenith_sword.configuration.native.server_unavailable"),
-                    width / 2,
-                    height / 2,
-                    0xFFAA00
+                font,
+                Component.translatable("the_zenith_sword.configuration.native.server_unavailable"),
+                width / 2,
+                height / 2,
+                0xFFAA00
             );
         } else {
             for (Entry entry : visibleEntries) {
@@ -325,12 +326,12 @@ public final class ZenithConfigScreen extends Screen {
 
         private static Entry booleanEntry(String key, ForgeConfigSpec.BooleanValue value) {
             Entry entry = new Entry(
-                    label(key),
-                    tooltip(key),
-                    value,
-                    null,
-                    0.0,
-                    0.0
+                label(key),
+                tooltip(key),
+                value,
+                null,
+                0.0,
+                0.0
             );
             entry.pendingBoolean = value.get();
             return entry;
@@ -339,12 +340,12 @@ public final class ZenithConfigScreen extends Screen {
         private static Entry doubleEntry(String key, ForgeConfigSpec.DoubleValue value,
                                          double minimum, double maximum) {
             Entry entry = new Entry(
-                    label(key),
-                    tooltip(key),
-                    null,
-                    value,
-                    minimum,
-                    maximum
+                label(key),
+                tooltip(key),
+                null,
+                value,
+                minimum,
+                maximum
             );
             entry.pendingNumber = value.get();
             entry.numberText = format(entry.pendingNumber);
@@ -357,11 +358,11 @@ public final class ZenithConfigScreen extends Screen {
 
             if (booleanValue != null) {
                 toggle = Button.builder(CommonComponents.optionStatus(pendingBoolean), button -> {
-                            pendingBoolean = !pendingBoolean;
-                            button.setMessage(CommonComponents.optionStatus(pendingBoolean));
-                        })
-                        .bounds(controlX, CONTENT_Y, controlWidth, CONTROL_HEIGHT)
-                        .build();
+                        pendingBoolean = !pendingBoolean;
+                        button.setMessage(CommonComponents.optionStatus(pendingBoolean));
+                    })
+                    .bounds(controlX, CONTENT_Y, controlWidth, CONTROL_HEIGHT)
+                    .build();
                 if (tooltip != null) {
                     toggle.setTooltip(Tooltip.create(tooltip));
                 }
@@ -372,7 +373,7 @@ public final class ZenithConfigScreen extends Screen {
                 input.setValue(numberText);
                 input.setResponder(value -> numberText = value);
                 input.setFilter(value -> value.isEmpty()
-                        || value.matches("-?\\d*(\\.\\d*)?([eE][-+]?\\d*)?"));
+                    || value.matches("-?\\d*(\\.\\d*)?([eE][-+]?\\d*)?"));
                 if (tooltip != null) {
                     input.setTooltip(Tooltip.create(tooltip));
                 }
@@ -408,8 +409,8 @@ public final class ZenithConfigScreen extends Screen {
                 return false;
             }
             return Double.isFinite(pendingNumber)
-                    && pendingNumber >= minimum
-                    && pendingNumber <= maximum;
+                && pendingNumber >= minimum
+                && pendingNumber <= maximum;
         }
 
         private void apply() {
