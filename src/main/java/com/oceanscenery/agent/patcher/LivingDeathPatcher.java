@@ -196,7 +196,6 @@ public final class LivingDeathPatcher {
                 local |= injectDeathClock(method);
             }
 
-            // Branch hooks pass local slot zero as the dying entity. Static helpers have no this.
             if (methodContexts != null && (method.access & Opcodes.ACC_STATIC) == 0
                 && (rootTickDeath || rootDie || isDeathDedicated(methodKey, callers, contexts))) {
                 //有上下文（被调用过），且只被一种死亡方法调用过
