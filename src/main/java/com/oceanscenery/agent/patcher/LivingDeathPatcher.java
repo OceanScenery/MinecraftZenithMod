@@ -616,7 +616,7 @@ public final class LivingDeathPatcher {
             }
         }
         //向前遍历找到不安全语句的可达语句
-        Set<AbstractInsnNode> leadsToUnsafe = predecessorsOf(unsafe, predecessors);
+        //Set<AbstractInsnNode> leadsToUnsafe = predecessorsOf(unsafe, predecessors);
         boolean changed = false;
         for (AbstractInsnNode branch : branches) {
             if (alreadyHooked(branch)) {
@@ -633,7 +633,7 @@ public final class LivingDeathPatcher {
                     chosen = successor;
                 }
             }
-            if (chosen != null && canMissGoal && !leadsToUnsafe.contains(chosen)) {
+            if (chosen != null && canMissGoal /*&& !leadsToUnsafe.contains(chosen)*/) {
                 //选中且有可能错过且不会走到可能导致危险的分支
                 changed |= instrument(method, branch, chosen, minDeathTime);
             }

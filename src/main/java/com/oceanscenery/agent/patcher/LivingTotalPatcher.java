@@ -24,7 +24,8 @@ public final class LivingTotalPatcher {
 
     //用于保存一个类的父类，实现的接口以及声明的方法
     //methods为methodName->access的映射
-    private record Header(String parent, List<String> interfaces, Map<String, Integer> methods, boolean isInterface) {
+    private record Header(String parent, List<String> interfaces, Map<String, Integer> methods,
+                          boolean isInterface) {
     }
 
     //特殊实例，用于表明没有成功读取有效的类信息
@@ -36,7 +37,8 @@ public final class LivingTotalPatcher {
 
     /**
      * 用于找到一个类的header
-     * @param name 类的内部名
+     *
+     * @param name   类的内部名
      * @param loader 类加载器
      * @return 类的Header对象，失败则返回MISSING
      */
@@ -84,9 +86,10 @@ public final class LivingTotalPatcher {
 
     /**
      * 检查一个类是否可能为Entity对象
+     *
      * @param declared 类的内部名
-     * @param owner 类文件
-     * @param loader 类加载器
+     * @param owner    类文件
+     * @param loader   类加载器
      * @return 结果
      */
     private static boolean mayBeEntityArgument(String declared, ClassNode owner, ClassLoader loader) {
@@ -258,6 +261,10 @@ public final class LivingTotalPatcher {
             LabelNode start = new LabelNode(), fallback = new LabelNode(), parent = new LabelNode();
             InsnList head = new InsnList();
             head.add(start);
+            //临时的判断,不修改返回布尔和void类型以外的方法
+            if (!callSuper && (result.getSort() == Type.OBJECT || result.getSort() == Type.ARRAY)) {
+                continue;
+            }
             //如果为true，代表有可能要直接返回默认值而不是调用父类方法（即参数合法性检查优先于调用父类方法）
             boolean usesFallback = false;
             if (!vanilla) {
@@ -335,8 +342,9 @@ public final class LivingTotalPatcher {
 
     /**
      * 用于插入一段条件跳转代码
-     * @param out 用于输出指令的列表
-     * @param slot 局部变量的序号
+     *
+     * @param out    用于输出指令的列表
+     * @param slot   局部变量的序号
      * @param target 跳转目标
      */
     private static void branchIfMarked(InsnList out, int slot, LabelNode target) {

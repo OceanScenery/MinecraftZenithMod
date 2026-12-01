@@ -19,7 +19,6 @@ import java.util.UUID;
 public abstract class ItemEntityMixin {
     @Shadow
     public abstract ItemStack getItem();
-
     @Shadow
     private int pickupDelay;
     @Final

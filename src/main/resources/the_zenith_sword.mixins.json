@@ -8,6 +8,7 @@
     "LivingEntityMixin",
     "LootPoolMixin",
     "MinecraftServerMixin",
+    "ServerLevelTickMixin",
     "accessor.ChunkMapAccessor",
     "accessor.EntityAccessor",
     "accessor.EntityLookupAccessor",
@@ -19,6 +20,7 @@
     "accessor.PlayerAccessor",
     "accessor.ServerChunkCacheAccessor",
     "accessor.ServerLevelAccessor",
+    "accessor.TrackedEntityAccessor",
     "accessor.ServerPlayerAccessor"
   ],
   "injectors": {
@@ -29,6 +31,7 @@
   },
   "client": [
     "accessor.ClientLevelAccessor",
+    "accessor.TransientEntitySectionManagerAccessor",
     "accessor.KeyMappingAccessor",
     "client.ClientLevelTickMixin",
     "client.EntityRenderDispatcherMixin",

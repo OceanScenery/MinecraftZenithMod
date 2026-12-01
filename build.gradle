@@ -6,7 +6,7 @@ plugins {
     id 'org.spongepowered.mixin' version '0.7.+'
 }
 
-version = mod_version+"-"+minecraft_version
+version = mod_version + "-" + minecraft_version
 group = mod_group_id
 
 base {
@@ -123,6 +123,8 @@ sourceSets {
     agent {
         java.setSrcDirs(['src/agent/java'])
     }
+
+    create('bootstrapHooks')
 }
 
 repositories {
@@ -147,6 +149,7 @@ dependencies {
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.5"))
+    compileOnly 'net.java.dev.jna:jna:5.12.1'
     // 运行时打包 MixinExtras 的 Forge 版本
     implementation(jarJar("io.github.llamalad7:mixinextras-forge:0.5.5")) {
         jarJar.ranged(it, "[0.5.5,)")
@@ -167,7 +170,7 @@ dependencies {
     // http://www.gradle.org/docs/current/userguide/dependency_management.html
 }
 
-mixin{
+mixin {
     add sourceSets.main, 'the_zenith_sword.refmap.json'
     config 'the_zenith_sword.mixins.json'
 }
@@ -178,17 +181,21 @@ mixin{
 // See https://docs.gradle.org/current/dsl/org.gradle.language.jvm.tasks.ProcessResources.html
 tasks.named('processResources', ProcessResources).configure {
     var replaceProperties = [
-            minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
-            forge_version: forge_version, forge_version_range: forge_version_range,
+            minecraft_version   : minecraft_version, minecraft_version_range: minecraft_version_range,
+            forge_version       : forge_version, forge_version_range: forge_version_range,
             loader_version_range: loader_version_range,
-            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
-            mod_authors: mod_authors, mod_description: mod_description,
+            mod_id              : mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
+            mod_authors         : mod_authors, mod_description: mod_description,
     ]
     inputs.properties replaceProperties
 
-    //把 zenith_agent.jar 放到资源根目录
+    //把 zenith_agent.jar 和 bootstrap类 放到资源根目录
     dependsOn tasks.named('agentJar')
+    dependsOn tasks.named('bootstrapHooksJar')
     from(tasks.named('agentJar')) {
+        into '/'
+    }
+    from(tasks.named('bootstrapHooksJar')) {
         into '/'
     }
 
@@ -206,13 +213,18 @@ tasks.register('agentJar', Jar) {
     from sourceSets.agent.output
     manifest {
         attributes(
-                'Launcher-Agent-Class'   : 'com.oceanscenery.zenith.coreagent.ZenithAgent',
-                'Agent-Class'            : 'com.oceanscenery.zenith.coreagent.ZenithAgent',
-                'Premain-Class'          : 'com.oceanscenery.zenith.coreagent.ZenithAgent',
-                'Can-Redefine-Classes'   : 'true',
+                'Launcher-Agent-Class': 'com.oceanscenery.zenith.coreagent.ZenithAgent',
+                'Agent-Class': 'com.oceanscenery.zenith.coreagent.ZenithAgent',
+                'Can-Redefine-Classes': 'true',
                 'Can-Retransform-Classes': 'true'
         )
     }
+}
+
+tasks.register('bootstrapHooksJar', Jar) {
+    archiveFileName = 'zenith_bootstrap_hooks.jar'
+    destinationDirectory = layout.buildDirectory.dir('agent')
+    from sourceSets.bootstrapHooks.output
 }
 
 // Example for how to get properties into the manifest for reading at runtime.
@@ -244,6 +256,7 @@ tasks.register('modJar', Copy) {
 }
 
 tasks.named('assemble').configure {
+    //dependsOn tasks.named('runData')
     dependsOn tasks.named('modJar')
 }
 

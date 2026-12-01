@@ -9,9 +9,13 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public record SyncZenithMarkPacket(
-    int entityId, UUID entityUuid, int type, long startTime, long endTime, boolean flag,
-    float value) implements IZenithPacket {
+    int entityId, UUID entityUuid, int type, long startTime, long endTime, boolean flag, float value
+) implements IZenithPacket {
+
+    public static final int HIT_MARK = 0;
+    public static final int HEALTH_MARK = 1;
     public static final int FORCED_REMOVAL = 2;
+
     public SyncZenithMarkPacket(FriendlyByteBuf buf) {
         this(
             buf.readInt(),

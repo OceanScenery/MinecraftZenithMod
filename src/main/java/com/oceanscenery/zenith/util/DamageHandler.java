@@ -3,15 +3,16 @@ package com.oceanscenery.zenith.util;
 import com.oceanscenery.agent.ZenithAgentCallback;
 import com.oceanscenery.zenith.TheZenithMod;
 import com.oceanscenery.zenith.event.CapabilitiesHandler;
+import com.oceanscenery.zenith.event.ServerEvents;
 import com.oceanscenery.zenith.event.ServerTickTask;
-import com.oceanscenery.zenith.mixin.accessor.EntityAccessor;
-import com.oceanscenery.zenith.mixin.accessor.LivingEntityAccessor;
-import com.oceanscenery.zenith.mixin.accessor.PlayerAccessor;
-import com.oceanscenery.zenith.mixin.accessor.ServerPlayerAccessor;
+import com.oceanscenery.zenith.hooks.Hooks;
+import com.oceanscenery.zenith.mixin.accessor.*;
 import com.oceanscenery.zenith.mixin_extension.IZenithEntityExtension;
 import com.oceanscenery.zenith.registry.ZenithConfigs;
 import com.oceanscenery.zenith.registry.ZenithItems;
 import com.oceanscenery.zenith.server.ZenithNetworkHandler;
+import com.oceanscenery.zenith.util.entity.EntityUtil;
+import com.oceanscenery.zenith.util.entity.ForcedLoot;
 import com.oceanscenery.zenith.zenith_class.ZenithDamageSource;
 import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithHealthMark;
 import com.oceanscenery.zenith.zenith_class.entity.ZenithProjectile;
@@ -143,22 +144,19 @@ public class DamageHandler {
 
             if (victim instanceof LivingEntity livingVictim && !StaticCollections.checkedVictims.containsKey(livingVictim)) {
                 try {
-                    addLivingVictim(
-                        livingVictim, damage + ConfigUtil.healthPercentage() * livingVictim.getMaxHealth(),
-                        Optional.ofNullable(CapabilitiesHandler.getMark(livingVictim).getMap().remove(attacker.getUUID())).orElse(0f)
-                    );
+                    var damageMark = CapabilitiesHandler.getMark(livingVictim);
+                    if (damageMark != null || ConfigUtil.forceRemoval()) {
+                        float extra = damageMark == null ? 0f
+                            : Optional.ofNullable(damageMark.getMap().remove(attacker.getUUID())).orElse(0f);
+                        addLivingVictim(livingVictim, damage + ConfigUtil.healthPercentage() * livingVictim.getMaxHealth(), extra);
+                    }
                 } catch (Exception e) {
                     TheZenithMod.LOGGER.error("Capability registered error", e);
                 }
             }
 
             for (Map.Entry<LivingEntity, VictimRecord> current : new ArrayList<>(StaticCollections.checkedVictims.entrySet())) {
-                float factor;
-                if (ConfigUtil.bypass()) {
-                    factor = 1f;
-                } else {
-                    factor = (float) ConfigUtil.ensuredDamage((current.getKey() instanceof Player));
-                }
+                float factor = (float) ConfigUtil.ensuredDamageFor(current.getKey());
 
                 LivingEntity currVictim = current.getKey();
                 VictimRecord currRecord = current.getValue();
@@ -253,28 +251,31 @@ public class DamageHandler {
             ZenithAgentCallback.onMismatch(livingVictim.getClass());
         }
 
-        ConfigUtil.redirectDamageAction(livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
+        boolean forceRemoval = ConfigUtil.redirectDamageAction(
+            livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
 
         if (shouldCheck && livingVictim.level() instanceof ServerLevel serverLevel) {
             checkDeath(livingVictim, serverLevel, source);
         }
+        if (forceRemoval) {
+            deathProcess(livingVictim, source);
+        }
     }
 
-    public static void decideDeath(LivingEntity livingVictim, float prevCheckedHealth, float postCheckedHealth, float damage, DamageSource source) {
+    public static boolean decideDeath(
+        LivingEntity livingVictim, float prevCheckedHealth, float postCheckedHealth, float damage, DamageSource source
+    ) {
         if (postCheckedHealth >= prevCheckedHealth && !livingVictim.isDeadOrDying()) {
-            StaticCollections.taskList.add(
-                new ServerTickTask(30, () -> deathProcess(livingVictim, source))
-            );
+            return true;
         } else if (livingVictim.isDeadOrDying() || livingVictim.getHealth() <= 0f) {
-            StaticCollections.taskList.add(
-                new ServerTickTask(30, () -> deathProcess(livingVictim, source))
-            );
+            return true;
         }
+        return false;
     }
 
     public static void deathProcess(LivingEntity livingVictim, DamageSource source) {
         var state = IZenithEntityExtension.of(livingVictim);
-        if (state.zenith$inRemoval() || state.zenith$isAllReturn()
+        if (!ConfigUtil.forceRemoval() || state.zenith$inRemoval() || state.zenith$isAllReturn()
             || !(livingVictim.level() instanceof ServerLevel level)) {
             return;
         }
@@ -305,7 +306,15 @@ public class DamageHandler {
             ZenithNetworkHandler.syncForcedRemoval(victim);
         } finally {
             try {
-                EntityUtil.remove(victim);
+                try {
+                    var server = (ServerLevelAccessor) victim.level();
+                    var manager = (PersistentEntitySectionManagerAccessor) server.zenith$getEntityManager();
+                    ServerEvents.registrations.begin(victim, IZenithEntityExtension.of(victim).zenith$rawId(),
+                        server.zenith$getEntityTickList(), manager.zenith$getVisibleEntityStorage(), manager.zenith$getSectionStorage()
+                    );
+                } finally {
+                    EntityUtil.remove(victim);
+                }
             } finally {
                 IZenithEntityExtension.of(victim).zenith$setAllReturn(true);
             }
@@ -383,6 +392,19 @@ public class DamageHandler {
             || (healthMark != null && healthMark.value() <= 0f)) && !livingEntity.isRemoved()) {
             if (!((LivingEntityAccessor) livingEntity).callCheckTotemDeathProtection(source)) {
                 livingEntity.die(source);
+                int time = Hooks.SPECIAL_TIME.apply(livingEntity).orElse(30);
+                if (time < 1000 && !ConfigUtil.forceRemoval()) {
+                    StaticCollections.taskList.add(
+                        new ServerTickTask(
+                            time, () -> {
+                            if (livingEntity.isRemoved()) {
+                                return;
+                            }
+                            EntityUtil.commonRemove(livingEntity, Entity.RemovalReason.KILLED);
+                        }
+                        )
+                    );
+                }
                 ((LivingEntityAccessor) livingEntity).setDead(true);
             } else {
                 CapabilitiesHandler.setHealth(livingEntity, Math.min(20f, livingEntity.getMaxHealth()));
@@ -393,10 +415,10 @@ public class DamageHandler {
     private static boolean stateMismatch(LivingEntity living) {
         IZenithHealthMark mark = CapabilitiesHandler.getHealth(living);
         if (mark != null && mark.valid(living)) {
-            if (Float.compare(living.getHealth(), mark.value()) != 0) {
+            if (Float.compare(living.getHealth(), Math.max(0f, mark.value())) != 0) {
                 return true;
             }
-            float real = mark.value();
+            float real = Math.max(0f, mark.value());
             if (real <= 0f && (living.isAlive() || !living.isDeadOrDying())) {
                 return true;
             }

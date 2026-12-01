@@ -1,5 +1,7 @@
 package com.oceanscenery.zenith.mixin;
 
+import com.oceanscenery.agent.ZenithAgentCallback;
+import com.oceanscenery.agent.ZenithAgentInstaller;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
@@ -26,6 +28,8 @@ public class ZenithMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void onLoad(String mixinPackage) {
+        ZenithAgentCallback.preload();
+        ZenithAgentInstaller.installPreAgent();
     }
 
     @Override

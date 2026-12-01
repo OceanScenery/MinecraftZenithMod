@@ -17,7 +17,7 @@ public final class RenderZenithTrail {
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
-            ZenithProjectileRenderer.beginStagedWindow();
+            ZenithProjectileRenderer.beginStage();
             return;
         }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
@@ -33,7 +33,7 @@ public final class RenderZenithTrail {
     @SubscribeEvent
     public static void onFrameEnd(TickEvent.RenderTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
-            ZenithProjectileRenderer.finishStagedWindow();
+            ZenithProjectileRenderer.finishStage();
         }
     }
 

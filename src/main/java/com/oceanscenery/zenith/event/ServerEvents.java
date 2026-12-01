@@ -3,6 +3,7 @@ package com.oceanscenery.zenith.event;
 import com.oceanscenery.zenith.TheZenithMod;
 import com.oceanscenery.zenith.mixin_extension.IZenithLivingEntityExtension;
 import com.oceanscenery.zenith.util.StaticCollections;
+import com.oceanscenery.zenith.util.scanner.EntityRegistrations;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
@@ -14,7 +15,10 @@ import java.util.Iterator;
 
 @Mod.EventBusSubscriber(modid = TheZenithMod.MOD_ID)
 public class ServerEvents {
+    public static final EntityRegistrations.Cleanup registrations = new EntityRegistrations.Cleanup();
+
     public static void onServerTick(TickEvent.ServerTickEvent event) {
+        registrations.tick();
         Iterator<ServerTickTask> iter = StaticCollections.taskList.iterator();
         while (iter.hasNext()) {
             ServerTickTask task = iter.next();
@@ -27,6 +31,7 @@ public class ServerEvents {
 
     @SubscribeEvent
     public static void onServerStop(ServerStoppedEvent event) {
+        registrations.clear();
         StaticCollections.checkedVictims.clear();
         StaticCollections.taskList.clear();
     }

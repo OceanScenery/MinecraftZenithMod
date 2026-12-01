@@ -5,12 +5,14 @@ import com.oceanscenery.zenith.zenith_class.config.ZenithClientConfig;
 import com.oceanscenery.zenith.zenith_class.config.ZenithConfig;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 import java.util.ArrayList;
@@ -22,17 +24,28 @@ public final class ZenithConfigScreen extends Screen {
     private static final int TAB_GAP = 8;
     private static final int CONTENT_Y = 62;
     private static final int ROW_HEIGHT = 30;
+    private static final int MIN_ROW_HEIGHT = 22;
     private static final int PANEL_PADDING = 14;
     private static final int LABEL_CONTROL_GAP = 16;
     private static final int CONTROL_HEIGHT = 20;
+    private static final int SCROLL_BUTTON_WIDTH = 18;
 
     private final Screen parent;
     private final List<Entry> clientEntries = new ArrayList<>();
     private final List<Entry> combatEntries = new ArrayList<>();
     private final List<Entry> behaviorEntries = new ArrayList<>();
+    private final List<Entry> removalEntries = new ArrayList<>();
     private List<Entry> visibleEntries = clientEntries;
     private Page page = Page.CLIENT;
     private Component status = CommonComponents.EMPTY;
+    private int panelX;
+    private int panelWidth;
+    private int panelBottom;
+    private int rowHeight;
+    private int rowsPerPage;
+    private int firstRow;
+    private Button scrollUp;
+    private Button scrollDown;
 
     public ZenithConfigScreen(Screen parent) {
         super(Component.translatable("the_zenith_sword.configuration.title"));
@@ -59,52 +72,68 @@ public final class ZenithConfigScreen extends Screen {
         combatEntries.add(Entry.doubleEntry("default_damage", config.default_damage, 0.0, Float.MAX_VALUE));
         combatEntries.add(Entry.doubleEntry("ranged_damage_factor", config.ranged_damage_factor, 0.0, 1.0));
         combatEntries.add(Entry.doubleEntry("percentage_damage_factor", config.percentage_damage_factor, 0.0, 1.0));
-        combatEntries.add(Entry.booleanEntry("invalid_damage_action", config.forceRemoval));
 
         behaviorEntries.add(Entry.booleanEntry("sort_farest", config.sort_farest));
         behaviorEntries.add(Entry.booleanEntry("disable_knockback", config.disable_knockback));
         behaviorEntries.add(Entry.booleanEntry("enable_bypass_invulnerable", config.enable_bypass_invulnerable));
         behaviorEntries.add(Entry.booleanEntry("enable_attack_item", config.enable_attack_item));
         behaviorEntries.add(Entry.booleanEntry("enable_terra_damage_modifier", config.enable_terra_damage_modifier));
+
+        removalEntries.add(Entry.booleanEntry("invalid_damage_action", config.forceRemoval));
+        removalEntries.add(Entry.booleanEntry("scan_container", config.scanContainer));
+        removalEntries.add(Entry.booleanEntry("rescan_static_entity_containers", config.rescanStaticEntityContainers));
+        removalEntries.add(Entry.booleanEntry("replace_entity_class_pointer", config.replaceEntityClassPointer));
+    }
+
+    private List<Entry> entriesFor(Page targetPage) {
+        return switch (targetPage) {
+            case CLIENT -> clientEntries;
+            case COMBAT -> combatEntries;
+            case BEHAVIOR -> behaviorEntries;
+            case REMOVAL -> removalEntries;
+        };
     }
 
     @Override
     protected void init() {
-        visibleEntries = switch (page) {
-            case CLIENT -> clientEntries;
-            case COMBAT -> combatEntries;
-            case BEHAVIOR -> behaviorEntries;
-        };
+        visibleEntries = entriesFor(page);
 
-        int tabsWidth = TAB_WIDTH * 3 + TAB_GAP * 2;
+        panelWidth = Math.min(430, width - 20);
+        panelX = width / 2 - panelWidth / 2;
+        int footerY = height - 27;
+        panelBottom = footerY - 6;
+
+        Page[] pages = Page.values();
+        int gapsWidth = TAB_GAP * (pages.length - 1);
+        int tabWidth = Math.min(TAB_WIDTH, (panelWidth - gapsWidth) / pages.length);
+        int tabsWidth = tabWidth * pages.length + gapsWidth;
         int tabX = width / 2 - tabsWidth / 2;
-        addTab("the_zenith_sword.configuration.native.tab.client", Page.CLIENT, tabX, TAB_WIDTH);
-        addTab("the_zenith_sword.configuration.native.tab.combat", Page.COMBAT, tabX + TAB_WIDTH + TAB_GAP, TAB_WIDTH);
-        addTab("the_zenith_sword.configuration.native.tab.behavior", Page.BEHAVIOR,
-                tabX + (TAB_WIDTH + TAB_GAP) * 2, TAB_WIDTH);
-
-        if (!visibleEntries.isEmpty()) {
-            layoutEntries();
+        for (Page targetPage : pages) {
+            addTab(targetPage, tabX, tabWidth);
+            tabX += tabWidth + TAB_GAP;
         }
 
-        int footerWidth = 256;
+        layoutEntries();
+
+        int footerWidth = Math.min(256, panelWidth);
         int footerX = width / 2 - footerWidth / 2;
-        int footerY = height - 27;
+        int actionWidth = Math.min(75, (footerWidth - 2 * TAB_GAP) / 3);
+        int resetWidth = footerWidth - 2 * (actionWidth + TAB_GAP);
         addRenderableWidget(Button.builder(Component.translatable("controls.reset"), button -> resetVisibleEntries())
-                .bounds(footerX, footerY, 90, CONTROL_HEIGHT)
+                .bounds(footerX, footerY, resetWidth, CONTROL_HEIGHT)
                 .build())
                 .active = !visibleEntries.isEmpty();
         addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
-                .bounds(footerX + 98, footerY, 75, CONTROL_HEIGHT)
+                .bounds(footerX + resetWidth + TAB_GAP, footerY, actionWidth, CONTROL_HEIGHT)
                 .build());
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> saveAndClose())
-                .bounds(footerX + 181, footerY, 75, CONTROL_HEIGHT)
+                .bounds(footerX + footerWidth - actionWidth, footerY, actionWidth, CONTROL_HEIGHT)
                 .build());
     }
 
-    private void addTab(String translationKey, Page targetPage, int x, int width) {
+    private void addTab(Page targetPage, int x, int width) {
         Button button = Button.builder(
-                        Component.translatable(translationKey),
+                        Component.translatable("the_zenith_sword.configuration." + targetPage.titleKey),
                         pressed -> switchPage(targetPage)
                 )
                 .bounds(x, TAB_Y, width, CONTROL_HEIGHT)
@@ -114,26 +143,69 @@ public final class ZenithConfigScreen extends Screen {
     }
 
     private void layoutEntries() {
-        int panelWidth = Math.min(430, width - 20);
-        int panelX = width / 2 - panelWidth / 2;
-        int contentWidth = panelWidth - PANEL_PADDING * 2;
+        int availableHeight = panelBottom - 6 - CONTENT_Y;
+        int rowCount = visibleEntries.size();
+        int fittedHeight = rowCount > 1 ? (availableHeight - CONTROL_HEIGHT) / (rowCount - 1) : ROW_HEIGHT;
+        rowHeight = Mth.clamp(fittedHeight, MIN_ROW_HEIGHT, ROW_HEIGHT);
+        rowsPerPage = availableHeight >= CONTROL_HEIGHT
+                ? Math.min(rowCount, 1 + (availableHeight - CONTROL_HEIGHT) / rowHeight) : 0;
+        firstRow = Mth.clamp(firstRow, 0, rowCount - rowsPerPage);
+
+        scrollUp = null;
+        scrollDown = null;
+        boolean showScrollButtons = rowsPerPage > 0 && rowsPerPage < rowCount && availableHeight >= 2 * CONTROL_HEIGHT;
+        int contentWidth = panelWidth - PANEL_PADDING * 2
+                - (showScrollButtons ? SCROLL_BUTTON_WIDTH + 4 : 0);
         int contentX = panelX + PANEL_PADDING;
         int controlWidth = Math.min(190, contentWidth / 2);
         int labelWidth = contentWidth - controlWidth - LABEL_CONTROL_GAP;
         int controlX = contentX + labelWidth + LABEL_CONTROL_GAP;
 
-        for (int i = 0; i < visibleEntries.size(); i++) {
-            int y = CONTENT_Y + i * ROW_HEIGHT;
-            visibleEntries.get(i).createWidgets(
-                    this,
-                    contentX,
-                    y + 6,
-                    labelWidth,
-                    controlX,
-                    y,
-                    controlWidth
-            );
+        for (Entry entry : visibleEntries) {
+            entry.createWidgets(this, contentX, labelWidth, controlX, controlWidth);
         }
+        if (showScrollButtons) {
+            int x = panelX + panelWidth - PANEL_PADDING - SCROLL_BUTTON_WIDTH;
+            scrollUp = addRenderableWidget(Button.builder(Component.literal("▲"), button -> scrollRows(-1))
+                    .bounds(x, CONTENT_Y, SCROLL_BUTTON_WIDTH, CONTROL_HEIGHT).build());
+            scrollDown = addRenderableWidget(Button.builder(Component.literal("▼"), button -> scrollRows(1))
+                    .bounds(x, CONTENT_Y + availableHeight - CONTROL_HEIGHT, SCROLL_BUTTON_WIDTH, CONTROL_HEIGHT).build());
+        }
+        updateVisibleRows();
+    }
+
+    private void updateVisibleRows() {
+        int end = firstRow + rowsPerPage;
+        for (int i = 0; i < visibleEntries.size(); i++) {
+            Entry entry = visibleEntries.get(i);
+            AbstractWidget control = entry.control();
+            control.visible = i >= firstRow && i < end;
+            if (control.visible) {
+                control.setY(CONTENT_Y + (i - firstRow) * rowHeight);
+            } else if (getFocused() == control) {
+                setFocused(null);
+            }
+        }
+        if (scrollUp != null) {
+            scrollUp.active = firstRow > 0;
+            scrollDown.active = end < visibleEntries.size();
+        }
+    }
+
+    private void scrollRows(int amount) {
+        firstRow = Mth.clamp(firstRow + amount, 0, visibleEntries.size() - rowsPerPage);
+        updateVisibleRows();
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (delta != 0 && rowsPerPage > 0 && rowsPerPage < visibleEntries.size()
+                && mouseX >= panelX && mouseX < panelX + panelWidth
+                && mouseY >= CONTENT_Y && mouseY < panelBottom) {
+            scrollRows(delta > 0 ? -1 : 1);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, delta);
     }
 
     private void switchPage(Page nextPage) {
@@ -141,6 +213,7 @@ public final class ZenithConfigScreen extends Screen {
             return;
         }
         page = nextPage;
+        firstRow = 0;
         status = CommonComponents.EMPTY;
         rebuildWidgets();
     }
@@ -153,37 +226,24 @@ public final class ZenithConfigScreen extends Screen {
     }
 
     private void saveAndClose() {
-        for (Entry entry : clientEntries) {
-            if (!entry.validate()) {
-                status = Component.translatable("the_zenith_sword.configuration.native.invalid_value", entry.label);
-                return;
-            }
-        }
-        for (Entry entry : combatEntries) {
-            if (!entry.validate()) {
-                status = Component.translatable("the_zenith_sword.configuration.native.invalid_value", entry.label);
-                return;
-            }
-        }
-        for (Entry entry : behaviorEntries) {
-            if (!entry.validate()) {
-                status = Component.translatable("the_zenith_sword.configuration.native.invalid_value", entry.label);
-                return;
+        Page[] pages = Page.values();
+        for (Page targetPage : pages) {
+            for (Entry entry : entriesFor(targetPage)) {
+                if (!entry.validate()) {
+                    status = Component.translatable("the_zenith_sword.configuration.native.invalid_value", entry.label);
+                    return;
+                }
             }
         }
 
-        for (Entry entry : clientEntries) {
-            entry.apply();
-        }
-        for (Entry entry : combatEntries) {
-            entry.apply();
-        }
-        for (Entry entry : behaviorEntries) {
-            entry.apply();
+        for (Page targetPage : pages) {
+            for (Entry entry : entriesFor(targetPage)) {
+                entry.apply();
+            }
         }
 
         ZenithConfigs.CLIENT_CONFIG.save();
-        if (!combatEntries.isEmpty() || !behaviorEntries.isEmpty()) {
+        if (!combatEntries.isEmpty() || !behaviorEntries.isEmpty() || !removalEntries.isEmpty()) {
             ZenithConfigs.CONFIG.save();
         }
         onClose();
@@ -193,9 +253,6 @@ public final class ZenithConfigScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
 
-        int panelWidth = Math.min(430, width - 20);
-        int panelX = width / 2 - panelWidth / 2;
-        int panelBottom = height - 33;
         graphics.fill(panelX, TAB_Y + 26, panelX + panelWidth, panelBottom, 0x90000000);
         graphics.renderOutline(panelX, TAB_Y + 26, panelWidth, panelBottom - TAB_Y - 26, 0xFF666666);
 
@@ -227,9 +284,16 @@ public final class ZenithConfigScreen extends Screen {
     }
 
     private enum Page {
-        CLIENT,
-        COMBAT,
-        BEHAVIOR
+        CLIENT("native.tab.client"),
+        COMBAT("native.tab.combat"),
+        BEHAVIOR("native.tab.behavior"),
+        REMOVAL("entity_removal");
+
+        private final String titleKey;
+
+        Page(String titleKey) {
+            this.titleKey = titleKey;
+        }
     }
 
     private static final class Entry {
@@ -243,7 +307,6 @@ public final class ZenithConfigScreen extends Screen {
         private String numberText;
         private double pendingNumber;
         private int labelX;
-        private int labelY;
         private int displayWidth;
         private Button toggle;
         private EditBox input;
@@ -288,11 +351,8 @@ public final class ZenithConfigScreen extends Screen {
             return entry;
         }
 
-        private void createWidgets(ZenithConfigScreen screen,
-                                   int labelX, int labelY, int labelWidth,
-                                   int controlX, int controlY, int controlWidth) {
+        private void createWidgets(ZenithConfigScreen screen, int labelX, int labelWidth, int controlX, int controlWidth) {
             this.labelX = labelX;
-            this.labelY = labelY;
             displayWidth = labelWidth;
 
             if (booleanValue != null) {
@@ -300,14 +360,14 @@ public final class ZenithConfigScreen extends Screen {
                             pendingBoolean = !pendingBoolean;
                             button.setMessage(CommonComponents.optionStatus(pendingBoolean));
                         })
-                        .bounds(controlX, controlY, controlWidth, CONTROL_HEIGHT)
+                        .bounds(controlX, CONTENT_Y, controlWidth, CONTROL_HEIGHT)
                         .build();
                 if (tooltip != null) {
                     toggle.setTooltip(Tooltip.create(tooltip));
                 }
                 screen.addRenderableWidget(toggle);
             } else {
-                input = new EditBox(screen.font, controlX, controlY, controlWidth, CONTROL_HEIGHT, label);
+                input = new EditBox(screen.font, controlX, CONTENT_Y, controlWidth, CONTROL_HEIGHT, label);
                 input.setMaxLength(64);
                 input.setValue(numberText);
                 input.setResponder(value -> numberText = value);
@@ -320,9 +380,16 @@ public final class ZenithConfigScreen extends Screen {
             }
         }
 
+        private AbstractWidget control() {
+            return booleanValue != null ? toggle : input;
+        }
+
         private void renderLabel(GuiGraphics graphics, Font font) {
-            String clipped = font.plainSubstrByWidth(label.getString(), displayWidth);
-            graphics.drawString(font, clipped, labelX, labelY, 0xE0E0E0, false);
+            AbstractWidget control = control();
+            if (control.visible) {
+                String clipped = font.plainSubstrByWidth(label.getString(), displayWidth);
+                graphics.drawString(font, clipped, labelX, control.getY() + 6, 0xE0E0E0, false);
+            }
         }
 
         private boolean validate() {

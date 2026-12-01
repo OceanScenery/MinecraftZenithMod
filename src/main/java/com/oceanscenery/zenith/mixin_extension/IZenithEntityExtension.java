@@ -7,6 +7,10 @@ import java.util.UUID;
 public interface IZenithEntityExtension {
     boolean zenith$isAllReturn();
 
+    default boolean zenith$hasRemovalMark() {
+        return zenith$isAllReturn();
+    }
+
     void zenith$setAllReturn(boolean enabled);
 
     boolean zenith$inRemoval();

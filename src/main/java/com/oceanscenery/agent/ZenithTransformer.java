@@ -94,7 +94,9 @@ public final class ZenithTransformer {
 
     static boolean excluded(String name) {
         for (String prefix : EXCLUDED_PACKAGES) {
-            if (name.startsWith(prefix)) return true;
+            if (name.startsWith(prefix)) {
+                return true;
+            }
         }
         return false;
     }

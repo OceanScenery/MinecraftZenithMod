@@ -9,7 +9,7 @@ import java.util.*;
 import static org.objectweb.asm.Opcodes.*;
 
 public final class LivingLootPatcher {
-    private static final String HOOK = "com/oceanscenery/zenith/util/ForcedLoot";
+    private static final String HOOK = "com/oceanscenery/zenith/util/entity/ForcedLoot";
     private static final String SOURCE = "(Lnet/minecraft/world/damagesource/DamageSource;";
     //"target":"METHOD",
     // "class":"net.minecraft.world.entity.LivingEntity",

@@ -3,7 +3,9 @@ package com.oceanscenery.zenith.util;
 import com.oceanscenery.zenith.event.CapabilitiesHandler;
 import com.oceanscenery.zenith.registry.ZenithConfigs;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.fml.ModList;
 
 public class ConfigUtil {
@@ -19,6 +21,13 @@ public class ConfigUtil {
         return forPlayer ?
             ZenithConfigs.ZENITH_CONFIG.ensured_damage_for_player.get()
             : ZenithConfigs.ZENITH_CONFIG.ensured_damage_for_non_player.get();
+    }
+
+    public static double ensuredDamageFor(Entity entity) {
+        if (ConfigUtil.bypass()) {
+            return 1;
+        }
+        return ensuredDamage(entity instanceof Player);
     }
 
     public static double defaultDamage() {
@@ -61,6 +70,18 @@ public class ConfigUtil {
         return ZenithConfigs.ZENITH_CONFIG.forceRemoval.get();
     }
 
+    public static boolean scan() {
+        return ZenithConfigs.ZENITH_CONFIG.scanContainer.get();
+    }
+
+    public static boolean swapKlass() {
+        return ZenithConfigs.ZENITH_CONFIG.replaceEntityClassPointer.get();
+    }
+
+    public static boolean rescanStaticEntityContainers() {
+        return ZenithConfigs.ZENITH_CONFIG.rescanStaticEntityContainers.get();
+    }
+
     public static void rethrowUnlessRemove(RuntimeException failure) {
         try {
             if (ZenithConfigs.CONFIG.isLoaded() && forceRemoval()) {
@@ -71,11 +92,14 @@ public class ConfigUtil {
         throw failure;
     }
 
-    public static void redirectDamageAction(LivingEntity livingVictim, float prevCheckedHealth, float postCheckedHealth, float damage, DamageSource source) {
+    public static boolean redirectDamageAction(
+        LivingEntity livingVictim, float prevCheckedHealth, float postCheckedHealth, float damage, DamageSource source
+    ) {
         if (forceRemoval()) {
-            DamageHandler.decideDeath(livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
+            return DamageHandler.decideDeath(livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
         } else {
             CapabilitiesHandler.addDamageMark(livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
+            return false;
         }
     }
 }

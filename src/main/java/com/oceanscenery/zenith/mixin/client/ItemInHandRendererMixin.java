@@ -17,7 +17,8 @@ public class ItemInHandRendererMixin {
         method = "renderArmWithItem",
         at = @At("HEAD"),
         argsOnly = true,
-        index = 6
+        index = 6,
+        require = 0
     )
     private ItemStack zenith$renderArmWithItem(ItemStack origin, @Local(argsOnly = true, ordinal = 0) AbstractClientPlayer player
         , @Local(argsOnly = true, ordinal = 0) InteractionHand hand) {

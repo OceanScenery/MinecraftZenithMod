@@ -1,10 +1,8 @@
 package com.oceanscenery.zenith.hooks;
 
-import com.oceanscenery.zenith.TheZenithMod;
 import com.oceanscenery.zenith.event.CapabilitiesHandler;
 import com.oceanscenery.zenith.mixin.accessor.EntityAccessor;
 import com.oceanscenery.zenith.mixin.accessor.LivingEntityAccessor;
-import com.oceanscenery.zenith.mixin_extension.IZenithEntityExtension;
 import com.oceanscenery.zenith.mixin_extension.IZenithLivingEntityExtension;
 import com.oceanscenery.zenith.registry.ZenithDamageTypes;
 import com.oceanscenery.zenith.util.ConfigUtil;
@@ -13,15 +11,12 @@ import com.oceanscenery.zenith.zenith_class.ZenithDamageSource;
 import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithDamageMark;
 import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithHealthMark;
 import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithHitMark;
-import com.oceanscenery.zenith.zenith_class.entity.ZenithProjectile;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.registries.ForgeRegistries;
 
-import java.lang.reflect.Method;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -33,7 +28,7 @@ public final class Hooks {
 
     private static final Pattern DRAGON_PATTERN = Pattern.compile("^iceandfire[^:]*:[^_]*_dragon$");
 
-    private static final Function<Entity, Optional<Integer>> SPECIAL_TIME = entity -> {
+    public static final Function<Entity, Optional<Integer>> SPECIAL_TIME = entity -> {
         String id = Optional.ofNullable(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()))
             .map(ResourceLocation::toString).orElse("");
         if (id.equals("minecraft:ender_dragon")) {
@@ -47,6 +42,9 @@ public final class Hooks {
         }
         if (id.contains("ender_dragon")) {
             return Optional.of(200);
+        }
+        if (id.equals("twist:twist")) {
+            return Optional.of(500);
         }
         return Optional.empty();
     };
@@ -62,11 +60,13 @@ public final class Hooks {
         try {
             if (CapabilitiesHandler.hitByZenith(entity)) {
                 IZenithHealthMark mark = CapabilitiesHandler.getHealth(entity);
+                float val;
                 if (mark == null || !mark.valid(entity)) {
-                    return ((EntityAccessor) entity).getRealEntityData().get(LivingEntityAccessor.getHealthId());
+                    val = ((EntityAccessor) entity).getRealEntityData().get(LivingEntityAccessor.getHealthId());
                 } else {
-                    return mark.value();
+                    val = mark.value();
                 }
+                return Math.max(0f, val);
             }
             return origin;
         } finally {
@@ -128,9 +128,9 @@ public final class Hooks {
     }
 
     public static void beforeSetHealth(float value, LivingEntity self) {
-        ((EntityAccessor) self).getRealEntityData().set(LivingEntityAccessor.getHealthId(), value);
         if (value <= self.getHealth() && CapabilitiesHandler.hitByZenith(self)) {
             CapabilitiesHandler.setHealth(self, value);
+            ((EntityAccessor) self).getRealEntityData().set(LivingEntityAccessor.getHealthId(), value);
         }
     }
 
@@ -179,7 +179,7 @@ public final class Hooks {
         return false;
     }
 
-    public static boolean shouldAllSideDeath(Object mustEntity){
+    public static boolean shouldAllSideDeath(Object mustEntity) {
         if (!(mustEntity instanceof LivingEntity living)) {
             return false;
         }

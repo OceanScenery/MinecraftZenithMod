@@ -14,8 +14,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -142,16 +142,20 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
 
             if (!swordRenderingDisabled) {
                 try {
-                    renderSword(entity, swordType, progressAngle, distance, fixed, normal,
-                        swordX, swordY, swordZ, poseStack.last(), bufferSource);
+                    renderSword(
+                        entity, swordType, progressAngle, distance, fixed, normal,
+                        swordX, swordY, swordZ, poseStack.last(), bufferSource
+                    );
                 } catch (RuntimeException | LinkageError failure) {
                     swordRenderingDisabled = true;
                     switchToEntityTrails("Zenith projectile sword rendering failed. Sword models are disabled for this client session.", failure);
                 }
             }
             if (progressAngle > 0 && !entityTrailsDisabled) {
-                renderTrail(entity, partialTick, progressAngle, onceAngle * amount,
-                    COLORS[swordType], eye, minecraft, poseStack.last(), bufferSource);
+                renderTrail(
+                    entity, partialTick, progressAngle, onceAngle * amount,
+                    COLORS[swordType], eye, minecraft, poseStack.last(), bufferSource
+                );
             }
         } finally {
             poseStack.popPose();
@@ -163,9 +167,12 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
         return TheZenithMod.loc("textures/entity/trail.png");
     }
 
-    private void renderSword(ZenithProjectile entity, int swordType, double progressAngle, double distance
-        , Quaternion[] fixed, Vector3 normal
-        , double x, double y, double z, PoseStack.Pose pose, MultiBufferSource buffers) {
+    private void renderSword(
+        ZenithProjectile entity, int swordType, double progressAngle,
+        double distance, Quaternion[] fixed, Vector3 normal
+        , double x, double y, double z,
+        PoseStack.Pose pose, MultiBufferSource buffers) {
+
         swordPoses.last().pose().set(pose.pose());
         swordPoses.last().normal().set(pose.normal());
         swordPoses.translate(x, y, z);
@@ -188,8 +195,11 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
             LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, model);
     }
 
-    private void renderTrail(ZenithProjectile entity, float partialTick, double progressAngle, double totalAngle
-        , int[] color, Vec3 eye, Minecraft minecraft, PoseStack.Pose pose, MultiBufferSource buffers) {
+    private void renderTrail(
+        ZenithProjectile entity, float partialTick, double progressAngle,
+        double totalAngle, int[] color, Vec3 eye, Minecraft minecraft,
+        PoseStack.Pose pose, MultiBufferSource buffers) {
+
         if (!useEntityTrails && stagedWindowOpen) {
             try {
                 if (GlStateManager.getBoundFramebuffer() == minecraft.getMainRenderTarget().frameBufferId) {
@@ -430,14 +440,14 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
         private float r, g, b, alpha, coreAlpha;
     }
 
-    static void beginStagedWindow() {
-        finishStagedWindow();
+    static void beginStage() {
+        finishStage();
         stagedWindowOpen = !useEntityTrails;
     }
 
-    static void finishStagedWindow() {
+    static void finishStage() {
         if (stagedWindowOpen && !useEntityTrails && stagedTrailsPending) {
-            switchToEntityTrails("Zenith trail vertices were submitted but AFTER_LEVEL did not consume them.", null);
+            switchToEntityTrails("渲染事件未成功渲染拖尾", null);
         }
         stagedWindowOpen = false;
     }
@@ -448,7 +458,7 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
             try {
                 DeferredTrails.draw();
             } catch (RuntimeException | LinkageError failure) {
-                switchToEntityTrails("Zenith staged trail draw failed.", failure);
+                switchToEntityTrails("Failed to draw after-stage trail.", failure);
             }
         }
     }
@@ -459,7 +469,7 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
             try {
                 DeferredTrails.discard();
             } catch (RuntimeException | LinkageError failure) {
-                switchToEntityTrails("Zenith staged trail cleanup failed.", failure);
+                switchToEntityTrails("Failed to clean trail data.", failure);
             }
         }
     }
@@ -480,7 +490,8 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
             }
         }
         TheZenithMod.LOGGER.error(
-            "{} Using normal entity rendering for Zenith trails for this client session.", message, failure);
+            "{} Using normal entity rendering for Zenith trails as fallback.", message, failure
+        );
     }
 
     private static final class DeferredTrails {
@@ -506,7 +517,7 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
         private static void draw() {
             PoseStack modelView = RenderSystem.getModelViewStack();
             if (GlStateManager.getBoundFramebuffer() != Minecraft.getInstance().getMainRenderTarget().frameBufferId) {
-                switchToEntityTrails("Zenith staged draw no longer has the entity pass render target.", null);
+                switchToEntityTrails("Failed to draw Zenith trails.", null);
                 return;
             }
             Matrix4f previousProjection = new Matrix4f(RenderSystem.getProjectionMatrix());

@@ -9,6 +9,9 @@ import com.oceanscenery.zenith.registry.ZenithEntities;
 import com.oceanscenery.zenith.registry.ZenithItems;
 import com.oceanscenery.zenith.util.*;
 import com.oceanscenery.zenith.util.DamageHandler.AttackFilter;
+import com.oceanscenery.zenith.util.entity.ForcedLoot;
+import com.oceanscenery.zenith.util.scanner.EntityRegistrations;
+import com.oceanscenery.zenith.zenith_class.ZenithDamageSource;
 import com.oceanscenery.zenith.zenith_class.entity.ZenithProjectile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -143,7 +146,11 @@ public class ZenithItem extends Item {
             Vec3 initial = new Vector3(0, 0, 100).VecInNewRefer(relative, Vector3.WORLD).toVec3();
             double distance;
             AABB box = new AABB(attacker.getEyePosition().add(initial.normalize().multiply(-1, -1, -1)), attacker.getEyePosition().add(initial)).inflate(1);
-            List<Entity> list = level.getEntitiesOfClass(Entity.class, box, entity -> !(entity instanceof ZenithProjectile) && !entity.is(attacker));
+            List<Entity> list = new ArrayList<>(level.getEntitiesOfClass(Entity.class, box,
+                entity -> !(entity instanceof ZenithProjectile) && !entity.is(attacker)));
+            if (!level.isClientSide) {
+                EntityRegistrations.appendStaticEntities(level, box, list);
+            }
             double farest = -1, nearest = 200;
             ArrayList<Entity> victim = new ArrayList<>();
 
@@ -208,7 +215,11 @@ public class ZenithItem extends Item {
             );
             Vec3 initial = new Vector3(0, 0, 100).VecInNewRefer(relative, Vector3.WORLD).toVec3();
             AABB box = new AABB(attacker.getEyePosition().add(initial.normalize().multiply(-1, -1, -1)), attacker.getEyePosition().add(initial)).inflate(1);
-            List<Entity> list = level.getEntitiesOfClass(Entity.class, box, entity -> !(entity instanceof ZenithProjectile) && !entity.is(attacker));
+            List<Entity> list = new ArrayList<>(level.getEntitiesOfClass(Entity.class, box,
+                entity -> !(entity instanceof ZenithProjectile) && !entity.is(attacker)));
+            if (!level.isClientSide) {
+                EntityRegistrations.appendStaticEntities(level, box, list);
+            }
             ArrayList<Entity> victim = new ArrayList<>();
 
             for (Entity entity : list) {

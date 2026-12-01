@@ -7,7 +7,7 @@ import com.oceanscenery.zenith.event.CapabilitiesHandler;
 import com.oceanscenery.zenith.mixin_extension.IZenithLivingEntityExtension;
 import com.oceanscenery.zenith.registry.ZenithDamageTypes;
 import com.oceanscenery.zenith.util.ConfigUtil;
-import com.oceanscenery.zenith.util.ForcedLoot;
+import com.oceanscenery.zenith.util.entity.ForcedLoot;
 import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithSlot;
 import net.minecraft.core.Holder;
 import net.minecraft.world.damagesource.DamageSource;
@@ -46,7 +46,8 @@ public abstract class LivingEntityMixin implements IZenithLivingEntityExtension 
 
     @ModifyReturnValue(
         method = "getAttributeValue(Lnet/minecraft/world/entity/ai/attributes/Attribute;)D",
-        at = @At("RETURN")
+        at = @At("RETURN"),
+        require = 0
     )
     private double zenith$getAttributeValue(double original, @Local(argsOnly = true, ordinal = 0) Attribute attribute) {
         if (!((LivingEntity) (Object) this instanceof Player player)) {
@@ -68,7 +69,8 @@ public abstract class LivingEntityMixin implements IZenithLivingEntityExtension 
 
     @ModifyReturnValue(
         method = "getAttributeValue(Lnet/minecraft/core/Holder;)D",
-        at = @At("RETURN")
+        at = @At("RETURN"),
+        require = 0
     )
     private double zenith$getAttributeValue(double original, @Local(argsOnly = true, ordinal = 0) Holder<Attribute> attribute) {
         try {

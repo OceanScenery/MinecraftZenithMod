@@ -18,7 +18,8 @@ public class ItemInHandLayerMixin {
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;getMainHandItem()Lnet/minecraft/world/item/ItemStack;"
-        )
+        ),
+        require = 0
     )
     private ItemStack zenith$getMainHandItem(LivingEntity entity) {
         ItemStack original = entity.getMainHandItem();

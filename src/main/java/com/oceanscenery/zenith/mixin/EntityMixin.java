@@ -22,20 +22,23 @@ public abstract class EntityMixin implements IZenithEntityExtension {
     @Shadow
     @Nullable
     private Entity.RemovalReason removalReason;
-
     @Shadow
     private Level level;
-
     @Shadow
     protected UUID uuid;
     @Unique
     private volatile boolean zenith$allReturn;
     @Unique
-    private boolean zenith$removalInProgress;
+    private boolean zenith$inRemovalProgress;
+
+    @Override
+    public final boolean zenith$hasRemovalMark() {
+        return this.zenith$allReturn;
+    }
 
     @Override
     public final boolean zenith$isAllReturn() {
-        if (StaticCollections.REMOVE_MARK.get().contains(this) || this.zenith$removalInProgress || this.uuid == null) {
+        if (StaticCollections.REMOVE_MARK.get().contains(this) || this.zenith$inRemovalProgress || this.uuid == null) {
             return false;
         }
         if ((Object) this instanceof Player) {
@@ -61,12 +64,12 @@ public abstract class EntityMixin implements IZenithEntityExtension {
 
     @Override
     public boolean zenith$inRemoval() {
-        return this.zenith$removalInProgress;
+        return this.zenith$inRemovalProgress;
     }
 
     @Override
     public void zenith$setInRemoval(boolean value) {
-        this.zenith$removalInProgress = value;
+        this.zenith$inRemovalProgress = value;
     }
 
     @Override
