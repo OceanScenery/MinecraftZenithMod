@@ -1,7 +1,7 @@
 package com.oceanscenery.zenith.mixin.client;
 
 import com.oceanscenery.zenith.event.CapabilitiesHandler;
-import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithSlot;
+import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithSlot;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;

@@ -9,7 +9,7 @@ import com.oceanscenery.zenith.registry.ZenithItems;
 import com.oceanscenery.zenith.util.PosUtil;
 import com.oceanscenery.zenith.util.Quaternion;
 import com.oceanscenery.zenith.util.Vector3;
-import com.oceanscenery.zenith.zenith_class.entity.ZenithProjectile;
+import com.oceanscenery.zenith.mod_class.entity.ZenithProjectile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;

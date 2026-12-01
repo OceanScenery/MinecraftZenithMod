@@ -2,7 +2,7 @@ package com.oceanscenery.zenith.util;
 
 import com.oceanscenery.zenith.event.CapabilitiesHandler;
 import com.oceanscenery.zenith.registry.ZenithItems;
-import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithSlot;
+import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;

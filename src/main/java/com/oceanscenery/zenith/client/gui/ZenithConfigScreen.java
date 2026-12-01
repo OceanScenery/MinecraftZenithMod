@@ -1,8 +1,8 @@
 package com.oceanscenery.zenith.client.gui;
 
 import com.oceanscenery.zenith.registry.ZenithConfigs;
-import com.oceanscenery.zenith.zenith_class.config.ZenithClientConfig;
-import com.oceanscenery.zenith.zenith_class.config.ZenithConfig;
+import com.oceanscenery.zenith.mod_class.config.ZenithClientConfig;
+import com.oceanscenery.zenith.mod_class.config.ZenithConfig;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;

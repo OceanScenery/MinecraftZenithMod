@@ -2,8 +2,8 @@ package com.oceanscenery.zenith.mixin;
 
 import com.oceanscenery.zenith.mixin_extension.IZenithEntityExtension;
 import com.oceanscenery.zenith.util.StaticCollections;
-import com.oceanscenery.zenith.zenith_class.entity.ZenithProjectile;
-import com.oceanscenery.zenith.zenith_class.saved_data.RemovedEntitiesData;
+import com.oceanscenery.zenith.mod_class.entity.ZenithProjectile;
+import com.oceanscenery.zenith.mod_class.saved_data.RemovedEntitiesData;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;

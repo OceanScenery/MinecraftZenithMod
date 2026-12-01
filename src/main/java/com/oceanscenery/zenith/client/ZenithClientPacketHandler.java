@@ -10,9 +10,9 @@ import com.oceanscenery.zenith.mixin.accessor.TransientEntitySectionManagerAcces
 import com.oceanscenery.zenith.mixin_extension.IZenithEntityExtension;
 import com.oceanscenery.zenith.util.ConfigUtil;
 import com.oceanscenery.zenith.util.scanner.EntityRegistrations;
-import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithHealthMark;
-import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithHitMark;
-import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithSlot;
+import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithHealthMark;
+import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithHitMark;
+import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithSlot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.SectionPos;

@@ -1,4 +1,4 @@
-package com.oceanscenery.zenith.zenith_class.saved_data;
+package com.oceanscenery.zenith.mod_class.saved_data;
 
 import com.oceanscenery.zenith.TheZenithMod;
 import com.oceanscenery.zenith.mixin_extension.IZenithEntityExtension;

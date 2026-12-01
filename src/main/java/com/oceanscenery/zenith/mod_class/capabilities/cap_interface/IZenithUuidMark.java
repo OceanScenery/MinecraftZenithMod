@@ -1,4 +1,4 @@
-package com.oceanscenery.zenith.zenith_class.capabilities.cap_interface;
+package com.oceanscenery.zenith.mod_class.capabilities.cap_interface;
 
 import java.util.Set;
 import java.util.UUID;

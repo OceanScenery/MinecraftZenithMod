@@ -12,7 +12,7 @@ import com.oceanscenery.zenith.server.packet.ToggleZenithSlotOpenStatePacket;
 import com.oceanscenery.zenith.server.packet.ZenithPacket;
 import com.oceanscenery.zenith.server.packet.ZenithUpdatePickedEntityQuestPacket;
 import com.oceanscenery.zenith.util.InHandItemUtil;
-import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithSlot;
+import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithSlot;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;

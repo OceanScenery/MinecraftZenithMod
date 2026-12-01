@@ -2,12 +2,11 @@ package com.oceanscenery.zenith.client.legacy;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.oceanscenery.zenith.TheZenithMod;
-import com.oceanscenery.zenith.registry.ZenithConfigs;
 import com.oceanscenery.zenith.registry.ZenithItems;
 import com.oceanscenery.zenith.util.PosUtil;
 import com.oceanscenery.zenith.util.Quaternion;
 import com.oceanscenery.zenith.util.Vector3;
-import com.oceanscenery.zenith.zenith_class.entity.ZenithProjectile;
+import com.oceanscenery.zenith.mod_class.entity.ZenithProjectile;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;

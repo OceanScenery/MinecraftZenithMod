@@ -1,8 +1,8 @@
 package com.oceanscenery.zenith.registry;
 
 import com.oceanscenery.zenith.TheZenithMod;
-import com.oceanscenery.zenith.zenith_class.item.ZenithItem;
-import com.oceanscenery.zenith.zenith_class.item.ZenithUpgradeItem;
+import com.oceanscenery.zenith.mod_class.item.ZenithItem;
+import com.oceanscenery.zenith.mod_class.item.ZenithUpgradeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.minecraftforge.registries.DeferredRegister;

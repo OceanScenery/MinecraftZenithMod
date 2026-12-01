@@ -3,7 +3,7 @@ package com.oceanscenery.zenith.server.packet;
 import com.oceanscenery.zenith.event.CapabilitiesHandler;
 import com.oceanscenery.zenith.registry.ZenithItems;
 import com.oceanscenery.zenith.util.ItemUtil;
-import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithSlot;
+import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithSlot;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;

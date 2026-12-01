@@ -1,4 +1,4 @@
-package com.oceanscenery.zenith.zenith_class.capabilities.cap_class;
+package com.oceanscenery.zenith.mod_class.capabilities.cap_class;
 
 import com.oceanscenery.zenith.registry.ZenithCapabilities;
 import net.minecraft.core.Direction;

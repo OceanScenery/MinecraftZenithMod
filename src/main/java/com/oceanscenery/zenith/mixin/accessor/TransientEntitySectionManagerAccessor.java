@@ -10,7 +10,12 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 @Mixin(TransientEntitySectionManager.class)
 public interface TransientEntitySectionManagerAccessor {
-    @Accessor("entityStorage") EntityLookup<Entity> zenith$lookup();
-    @Accessor("sectionStorage") EntitySectionStorage<Entity> zenith$sections();
-    @Accessor("callbacks") LevelCallback<Entity> zenith$callbacks();
+    @Accessor("entityStorage")
+    EntityLookup<Entity> zenith$lookup();
+
+    @Accessor("sectionStorage")
+    EntitySectionStorage<Entity> zenith$sections();
+
+    @Accessor("callbacks")
+    LevelCallback<Entity> zenith$callbacks();
 }

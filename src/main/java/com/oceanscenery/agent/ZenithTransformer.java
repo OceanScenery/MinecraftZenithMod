@@ -81,10 +81,13 @@ public final class ZenithTransformer {
     }
 
     boolean matches(String internalName, Module module, ClassLoader loader) {
-        if (loader == null || loader == ClassLoader.getPlatformClassLoader()) return false;
-        // Some JDK tools are defined by the application loader, outside java.* packages.
+        if (loader == null || loader == ClassLoader.getPlatformClassLoader()) {
+            return false;
+        }
         String moduleName = module == null ? null : module.getName();
-        if (moduleName != null && (moduleName.startsWith("java.") || moduleName.startsWith("jdk."))) return false;
+        if (moduleName != null && (moduleName.startsWith("java.") || moduleName.startsWith("jdk."))) {
+            return false;
+        }
         return matches(internalName);
     }
 

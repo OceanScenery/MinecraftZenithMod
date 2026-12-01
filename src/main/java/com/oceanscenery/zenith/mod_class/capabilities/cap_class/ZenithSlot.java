@@ -1,9 +1,9 @@
-package com.oceanscenery.zenith.zenith_class.capabilities.cap_class;
+package com.oceanscenery.zenith.mod_class.capabilities.cap_class;
 
 import com.oceanscenery.zenith.registry.ZenithCapabilities;
 import com.oceanscenery.zenith.registry.ZenithItems;
-import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithSlot;
-import com.oceanscenery.zenith.zenith_class.saved_data.ZenithSlotData;
+import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithSlot;
+import com.oceanscenery.zenith.mod_class.saved_data.ZenithSlotData;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;

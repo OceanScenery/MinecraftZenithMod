@@ -1,4 +1,4 @@
-package com.oceanscenery.zenith.zenith_class.item;
+package com.oceanscenery.zenith.mod_class.item;
 
 import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
@@ -9,10 +9,8 @@ import com.oceanscenery.zenith.registry.ZenithEntities;
 import com.oceanscenery.zenith.registry.ZenithItems;
 import com.oceanscenery.zenith.util.*;
 import com.oceanscenery.zenith.util.DamageHandler.AttackFilter;
-import com.oceanscenery.zenith.util.entity.ForcedLoot;
 import com.oceanscenery.zenith.util.scanner.EntityRegistrations;
-import com.oceanscenery.zenith.zenith_class.ZenithDamageSource;
-import com.oceanscenery.zenith.zenith_class.entity.ZenithProjectile;
+import com.oceanscenery.zenith.mod_class.entity.ZenithProjectile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;

@@ -431,7 +431,7 @@ public final class LivingDeathPatcher {
                 } else if (instruction instanceof InvokeDynamicInsnNode indy) {
                     //如法炮制，先拆出方法调用，再加入map
                     for (Object argument : indy.bsmArgs) {
-                        if (argument instanceof org.objectweb.asm.Handle handle
+                        if (argument instanceof Handle handle
                             && classNode.name.equals(handle.getOwner())) {
                             callers.computeIfAbsent(
                                 new MethodKey(handle.getName(), handle.getDesc()),

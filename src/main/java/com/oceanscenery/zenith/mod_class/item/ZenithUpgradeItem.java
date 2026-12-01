@@ -1,9 +1,9 @@
-package com.oceanscenery.zenith.zenith_class.item;
+package com.oceanscenery.zenith.mod_class.item;
 
 import com.oceanscenery.zenith.event.CapabilitiesHandler;
 import com.oceanscenery.zenith.registry.ZenithKeyMappings;
 import com.oceanscenery.zenith.server.ZenithNetworkHandler;
-import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithSlot;
+import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithSlot;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;

@@ -1,7 +1,7 @@
 package com.oceanscenery.zenith.registry;
 
 import com.oceanscenery.zenith.TheZenithMod;
-import com.oceanscenery.zenith.zenith_class.entity.ZenithProjectile;
+import com.oceanscenery.zenith.mod_class.entity.ZenithProjectile;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraftforge.registries.DeferredRegister;

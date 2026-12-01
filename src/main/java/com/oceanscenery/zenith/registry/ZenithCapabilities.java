@@ -1,7 +1,7 @@
 package com.oceanscenery.zenith.registry;
 
 import com.oceanscenery.zenith.TheZenithMod;
-import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.*;
+import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.*;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.CapabilityManager;
 import net.minecraftforge.common.capabilities.CapabilityToken;

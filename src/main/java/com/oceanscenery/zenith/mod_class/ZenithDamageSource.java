@@ -1,4 +1,4 @@
-package com.oceanscenery.zenith.zenith_class;
+package com.oceanscenery.zenith.mod_class;
 
 import com.oceanscenery.zenith.registry.ZenithDamageTypes;
 import com.oceanscenery.zenith.util.ConfigUtil;

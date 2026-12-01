@@ -8,7 +8,7 @@ import com.oceanscenery.zenith.mixin_extension.IZenithLivingEntityExtension;
 import com.oceanscenery.zenith.registry.ZenithDamageTypes;
 import com.oceanscenery.zenith.util.ConfigUtil;
 import com.oceanscenery.zenith.util.entity.ForcedLoot;
-import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithSlot;
+import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithSlot;
 import net.minecraft.core.Holder;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;

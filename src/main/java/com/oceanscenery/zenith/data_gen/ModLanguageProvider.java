@@ -1,7 +1,7 @@
 package com.oceanscenery.zenith.data_gen;
 
-import com.oceanscenery.zenith.zenith_class.config.ZenithClientConfig;
-import com.oceanscenery.zenith.zenith_class.config.ZenithConfig;
+import com.oceanscenery.zenith.mod_class.config.ZenithClientConfig;
+import com.oceanscenery.zenith.mod_class.config.ZenithConfig;
 
 import com.oceanscenery.zenith.TheZenithMod;
 import com.oceanscenery.zenith.registry.ZenithEntities;

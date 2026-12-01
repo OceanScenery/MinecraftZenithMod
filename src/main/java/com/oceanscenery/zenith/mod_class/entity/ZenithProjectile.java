@@ -1,4 +1,4 @@
-package com.oceanscenery.zenith.zenith_class.entity;
+package com.oceanscenery.zenith.mod_class.entity;
 
 import com.oceanscenery.zenith.registry.ZenithEntityDataSerializers;
 import com.oceanscenery.zenith.registry.ZenithItems;

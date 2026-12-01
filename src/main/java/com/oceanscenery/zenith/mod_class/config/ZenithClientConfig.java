@@ -1,4 +1,4 @@
-package com.oceanscenery.zenith.zenith_class.config;
+package com.oceanscenery.zenith.mod_class.config;
 
 import net.minecraftforge.common.ForgeConfigSpec;
 

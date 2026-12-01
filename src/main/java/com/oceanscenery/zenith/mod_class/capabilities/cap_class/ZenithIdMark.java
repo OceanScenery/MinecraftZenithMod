@@ -1,6 +1,6 @@
-package com.oceanscenery.zenith.zenith_class.capabilities.cap_class;
+package com.oceanscenery.zenith.mod_class.capabilities.cap_class;
 
-import com.oceanscenery.zenith.zenith_class.capabilities.cap_interface.IZenithIdMark;
+import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithIdMark;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;

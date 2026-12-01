@@ -1,7 +1,7 @@
 package com.oceanscenery.zenith.registry;
 
-import com.oceanscenery.zenith.zenith_class.config.ZenithClientConfig;
-import com.oceanscenery.zenith.zenith_class.config.ZenithConfig;
+import com.oceanscenery.zenith.mod_class.config.ZenithClientConfig;
+import com.oceanscenery.zenith.mod_class.config.ZenithConfig;
 import net.minecraftforge.common.ForgeConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
 

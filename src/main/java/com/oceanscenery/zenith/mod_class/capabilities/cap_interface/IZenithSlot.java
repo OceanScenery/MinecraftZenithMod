@@ -1,9 +1,8 @@
-package com.oceanscenery.zenith.zenith_class.capabilities.cap_interface;
+package com.oceanscenery.zenith.mod_class.capabilities.cap_interface;
 
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.UUID;
 import java.util.function.Function;
 
 public interface IZenithSlot {

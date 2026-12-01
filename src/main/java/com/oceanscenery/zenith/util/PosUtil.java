@@ -1,6 +1,6 @@
 package com.oceanscenery.zenith.util;
 
-import com.oceanscenery.zenith.zenith_class.entity.ZenithProjectile;
+import com.oceanscenery.zenith.mod_class.entity.ZenithProjectile;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
