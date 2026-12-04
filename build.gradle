@@ -108,6 +108,9 @@ sourceSets {
     agent {
         java.setSrcDirs(['src/agent/java'])
     }
+
+    // 供启动类加载器使用，单独编译和打包。
+    create('bootstrapHooks')
 }
 
 // Sets up a dependency configuration called 'localRuntime'.
@@ -119,6 +122,9 @@ configurations {
 }
 
 dependencies {
+    // 使用 Minecraft 1.21.1 已提供的 JNA 运行库。
+    compileOnly 'net.java.dev.jna:jna:5.14.0'
+
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"
@@ -186,10 +192,8 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 // 自注册 agent 本体：只装 src/agent/java 下的引导类，真正的转换器仍在主源集里
-tasks.register('agentJar', Jar) {
-    archiveBaseName = 'zenith_agent'
-    archiveVersion = ''
-    archiveClassifier = ''
+var agentJar = tasks.register('agentJar', Jar) {
+    archiveFileName = 'zenith_agent.jar'
     destinationDirectory = layout.buildDirectory.dir('agent')
     from sourceSets.agent.output
     manifest {
@@ -203,11 +207,22 @@ tasks.register('agentJar', Jar) {
     }
 }
 
-// 把 zenith_agent.jar 放到资源根目录，ZenithAgentInstaller 运行时会以 /zenith_agent.jar 取出来
+var bootstrapHooksJar = tasks.register('bootstrapHooksJar', Jar) {
+    archiveFileName = 'zenith_bootstrap_hooks.jar'
+    destinationDirectory = layout.buildDirectory.dir('agent')
+    from sourceSets.bootstrapHooks.output
+}
+
+// 安装器和回调均从模组的资源根目录读取各自的 JAR。
+var packProperties = [mod_id: mod_id]
 tasks.named('processResources', ProcessResources).configure {
-    dependsOn tasks.named('agentJar')
-    from(tasks.named('agentJar')) {
-        into '/'
+    from(agentJar.flatMap { it.archiveFile })
+    from(bootstrapHooksJar.flatMap { it.archiveFile })
+    exclude '.cache/**'
+
+    inputs.properties packProperties
+    filesMatching('pack.mcmeta') {
+        expand packProperties
     }
 }
 

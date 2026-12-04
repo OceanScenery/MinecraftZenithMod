@@ -1,10 +1,13 @@
 package com.oceanscenery.zenith.server;
 
 import com.oceanscenery.zenith.TheZenithMod;
+import com.oceanscenery.zenith.client.ZenithClientPacketHandler;
 import com.oceanscenery.zenith.client.packet.ZenithSendPickedEntityInfPacket;
 import com.oceanscenery.zenith.server.packet.*;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -75,6 +78,14 @@ public class ZenithNetworkHandler {
                 () -> ZenithSendPickedEntityInfPacket.handle(payload, context)
             )
         );
+
+        register.playToClient(
+            ZenithRemovalPacket.TYPE,
+            ZenithRemovalPacket.STREAM_CODEC,
+            (zenithRemovalPacket, iPayloadContext) -> iPayloadContext.enqueueWork(
+                () -> ZenithClientPacketHandler.performRemoval(zenithRemovalPacket, iPayloadContext)
+            )
+        );
     }
 
     public static void sendToServer(CustomPacketPayload packet) {
@@ -83,5 +94,18 @@ public class ZenithNetworkHandler {
 
     public static void sendToPlayer(ServerPlayer player, CustomPacketPayload packet) {
         PacketDistributor.sendToPlayer(player, packet);
+    }
+
+    public static void syncForcedRemoval(Entity entity) {
+        if (entity == null || entity.level().isClientSide()) {
+            return;
+        }
+        try {
+            PacketDistributor.sendToPlayersInDimension(
+                (ServerLevel) entity.level(), new ZenithRemovalPacket(entity.getId(), entity.getUUID())
+            );
+        } catch (Exception e) {
+            TheZenithMod.LOGGER.error("This exception is not expected to happen.", e);
+        }
     }
 }

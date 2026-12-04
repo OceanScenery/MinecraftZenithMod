@@ -60,6 +60,7 @@ public abstract class KeyMappingMixin {
             Minecraft minecraft = Minecraft.getInstance();
             if (self == minecraft.options.keyUse && minecraft.player != null) {
                 if (InHandItemUtil.matchHoldZenith(minecraft.player)) {
+                    this.setClickCount(0);
                     cir.setReturnValue(false);
                 }
             }

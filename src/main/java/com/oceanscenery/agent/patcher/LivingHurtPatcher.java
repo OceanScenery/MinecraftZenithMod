@@ -1,9 +1,9 @@
 package com.oceanscenery.agent.patcher;
 
 import com.oceanscenery.agent.ZenithTransformer;
+import com.oceanscenery.zenith.TheZenithMod;
 import com.oceanscenery.agent.util.MethodData;
 import com.oceanscenery.agent.util.MethodData.ParamType;
-import com.oceanscenery.zenith.TheZenithMod;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;

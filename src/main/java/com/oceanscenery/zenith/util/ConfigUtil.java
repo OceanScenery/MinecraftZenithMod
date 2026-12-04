@@ -1,13 +1,14 @@
 package com.oceanscenery.zenith.util;
 
 import com.oceanscenery.zenith.TheZenithMod;
-import com.oceanscenery.zenith.mod_class.config.InvalidDamageAction;
 import com.oceanscenery.zenith.registry.ZenithConfigs;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.neoforged.fml.ModList;
 
@@ -27,6 +28,13 @@ public class ConfigUtil {
         return forPlayer ?
             ZenithConfigs.ZENITH_CONFIG.ensured_damage_for_player.get()
             : ZenithConfigs.ZENITH_CONFIG.ensured_damage_for_non_player.get();
+    }
+
+    public static double ensuredDamageFor(Entity entity) {
+        if (ConfigUtil.bypass()) {
+            return 1;
+        }
+        return ensuredDamage(entity instanceof Player);
     }
 
     public static double defaultDamage() {
@@ -65,11 +73,26 @@ public class ConfigUtil {
         return ZenithConfigs.ZENITH_CONFIG.enable_terra_damage_modifier.get();
     }
 
-    public static InvalidDamageAction invalidAction() {
-        return ZenithConfigs.ZENITH_CONFIG.invalid_damage_action.get();
+    public static boolean forceRemoval() {
+        return ZenithConfigs.ZENITH_CONFIG.forceRemoval.get();
+    }
+
+    public static boolean scan() {
+        return ZenithConfigs.ZENITH_CONFIG.scanContainer.get();
+    }
+
+    public static boolean swapKlass() {
+        return ZenithConfigs.ZENITH_CONFIG.replaceEntityClassPointer.get();
+    }
+
+    public static boolean rescanStaticEntityContainers() {
+        return ZenithConfigs.ZENITH_CONFIG.rescanStaticEntityContainers.get();
     }
 
     public static ItemAttributeModifiers defaultAttributeModifiersByConfig() {
+        if (!ZenithConfigs.CONFIG.isLoaded() || ZenithConfigs.ZENITH_CONFIG == null) {
+            return ItemAttributeModifiers.EMPTY;
+        }
         return ItemAttributeModifiers.builder()
             .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(
                 BASE_ATTACK_DAMAGE_ID,
@@ -84,14 +107,24 @@ public class ConfigUtil {
             .build();
     }
 
-    public static void redirectDamageAction(LivingEntity livingVictim, float prevCheckedHealth, float postCheckedHealth, float damage, DamageSource source) {
-        switch (ZenithConfigs.ZENITH_CONFIG.invalid_damage_action.get()) {
-            case InvalidDamageAction.REMOVE ->
-                DamageHandler.decideDeath(livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
-            case InvalidDamageAction.DELAYED ->
-                AttachmentUtil.addDamageMark(livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
-            default -> {
+    public static void rethrowUnlessRemove(RuntimeException failure) {
+        try {
+            if (ZenithConfigs.CONFIG.isLoaded() && forceRemoval()) {
+                return;
             }
+        } catch (IllegalStateException | NullPointerException ignored) {
+        }
+        throw failure;
+    }
+
+    public static boolean redirectDamageAction(
+        LivingEntity livingVictim, float prevCheckedHealth, float postCheckedHealth, float damage, DamageSource source
+    ) {
+        if (forceRemoval()) {
+            return DamageHandler.decideDeath(livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
+        } else {
+            AttachmentUtil.addDamageMark(livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
+            return false;
         }
     }
 }

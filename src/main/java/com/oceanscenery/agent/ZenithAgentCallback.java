@@ -1,37 +1,45 @@
 package com.oceanscenery.agent;
 
+import com.oceanscenery.agent.patcher.InnerPatcher;
+import com.oceanscenery.agent.util.IgnoreRunner;
+import com.oceanscenery.agent.util.MethodConst;
 import com.oceanscenery.zenith.TheZenithMod;
 import net.minecraft.world.entity.LivingEntity;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FrameNode;
 
+import java.io.IOException;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.ProtectionDomain;
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.jar.JarFile;
 
 public final class ZenithAgentCallback {
     public static final String LATE_AGENT_ARGS = "late";
+    public static final String PRE_AGENT_ARGS = "pre";
 
+    private static final String PATCH_HOOKS = "com.oceanscenery.zenith.hooks.PatchHooks";
+    private static final String BOOTSTRAP_HOOKS_RESOURCE = "/zenith_bootstrap_hooks.jar";
     private static final int BATCH_SIZE = 8;
     private static final int MAX_ATTEMPTS = 3;
 
     private static final boolean TRANSFORMER_PROBE =
         Boolean.getBoolean("zenith.debug.transformer.probe");
+    private static final boolean DEBUG = Boolean.getBoolean("zenith.debug.transformer.patch");
     private static final int CACHE_CLEAR_INTERVAL = 128;
     private static final int CACHE_PRESSURE_CLEAR_INTERVAL = 16;
     private static final double CACHE_CLEAR_HEAP_RATIO = 0.80d;
     private static final boolean loaded = true;
 
     private enum State {
-        IDLE, EARLY, UPGRADING, LATE, FAILED
+        NONE, EARLY, UPGRADING, LATE, FAILED
     }
 
     private static final Object LOCK = new Object(); //线程锁
@@ -42,10 +50,11 @@ public final class ZenithAgentCallback {
     private static final Set<Class<?>> RETRANSFORMED = ConcurrentHashMap.newKeySet();
     private static final Map<Class<?>, Integer> ATTEMPTS = new ConcurrentHashMap<>();
 
-    private static volatile State state = State.IDLE;
+    private static volatile State state = State.NONE;
     private static volatile Instrumentation instrumentation;
     private static volatile Set<String> targets = Set.of();
     private static ZenithTransformer transformer;
+    private static boolean preTried = false;
 
     private ZenithAgentCallback() {
     }
@@ -55,16 +64,74 @@ public final class ZenithAgentCallback {
     }
 
     public static void agentCall(String args, Instrumentation inst) {
-        if (LATE_AGENT_ARGS.equals(args)) {
+        if (PRE_AGENT_ARGS.equals(args)) {
+            installPreTransformer(inst);
+        } else if (LATE_AGENT_ARGS.equals(args)) {
             installLateTransformer(inst);
         } else {
             installEarlyTransformer(inst);
         }
     }
 
+    private static Path extractHookJar(String resourceName) throws IOException {
+        try (var input = ZenithAgentCallback.class.getResourceAsStream(resourceName)) {
+            if (input == null) {
+                throw new IOException("Missing Zenith agent resource: " + resourceName);
+            }
+            Path target = Files.createTempFile("zenith-bootstrap-", ".jar");
+            target.toFile().deleteOnExit();
+            Files.copy(input, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            return target;
+        }
+    }
+
+    private static synchronized void installPreTransformer(Instrumentation inst) {
+        try {
+            if (preTried) {
+                return;
+            }
+            preTried = true;
+
+            Class<?> dispatcher = Class.forName(MethodConst.INSTRUMENTATION_IMPL.replace('/', '.'));
+            Class<?> manager = Class.forName(MethodConst.TRANSFORMER_MANAGER.replace('/', '.'));
+            if (!inst.isModifiableClass(dispatcher) && !inst.isModifiableClass(manager)) {
+                throw new IllegalStateException("Instrumentation related classes are not modifiable.");
+            }
+
+            Path hookPath = extractHookJar(BOOTSTRAP_HOOKS_RESOURCE);
+            try (JarFile jar = new JarFile(hookPath.toFile())) {
+                //jdk类无法扫描模组类
+                inst.appendToBootstrapClassLoaderSearch(jar);
+            }
+            Class<?> hooks = Class.forName(PATCH_HOOKS, true, null);
+            if (hooks.getClassLoader() != null) {
+                throw new IllegalStateException("PatchHooks was not loaded by the bootstrap class loader");
+            }
+
+            InnerPatcher patcher = new InnerPatcher();
+            //先试试水
+            patcher.tryTargets(dispatcher, manager);
+            inst.addTransformer(patcher, true);
+            try {
+                inst.retransformClasses(dispatcher, manager);
+            } catch (Throwable failure) {
+                int count = 0;
+                count += IgnoreRunner.ignoreRun(() -> inst.retransformClasses(dispatcher)) ? 1 : 0;
+                count += IgnoreRunner.ignoreRun(() -> inst.retransformClasses(manager)) ? 1 : 0;
+                if (count <= 0) {
+                    inst.removeTransformer(patcher);
+                    throw failure;
+                }
+            }
+            TheZenithMod.LOGGER.info("[ZenithAgent] transformation dispatcher protected");
+        } catch (Throwable t) {
+            TheZenithMod.LOGGER.error("[ZenithAgent] failed to protect transformation.", t);
+        }
+    }
+
     private static void installEarlyTransformer(Instrumentation inst) {
         synchronized (LOCK) {
-            if (state != State.IDLE) {
+            if (state != State.NONE) {
                 return;
             }
             instrumentation = inst;
@@ -72,12 +139,13 @@ public final class ZenithAgentCallback {
             transformer = new ZenithTransformer(targets);
             inst.addTransformer(ACTIVE_PATCHER, true);
             TheZenithMod.LOGGER.info("[Zenith] instrumentation acquired: retransform={} redefine={}",
-                inst.isRetransformClassesSupported(), inst.isRedefineClassesSupported());
-            TheZenithMod.LOGGER.info("[Zenith] post-mixin patching enabled for {} target classes", targets.size());
+                inst.isRetransformClassesSupported(), inst.isRedefineClassesSupported()
+            );
+            TheZenithMod.LOGGER.info("[Zenith] patching enabled for {} target classes", targets.size());
         }
         retransformLoaded();
         synchronized (LOCK) {
-            if (state == State.IDLE) {
+            if (state == State.NONE) {
                 state = State.EARLY;
             }
         }
@@ -113,8 +181,7 @@ public final class ZenithAgentCallback {
             if (state == State.UPGRADING) {
                 state = State.FAILED;
                 PENDING.clear();
-                TheZenithMod.LOGGER.error(
-                    "[ZenithAgent] failed to move the transformer to the last agent, keeping the early one");
+                TheZenithMod.LOGGER.error("[ZenithAgent] failed to move the transformer to the last agent, keeping the early one");
             }
         }
     }
@@ -216,7 +283,6 @@ public final class ZenithAgentCallback {
 
     private static void retransformLoaded() {
         Instrumentation inst = instrumentation;
-        Set<String> targetNames = targets;
         if (inst == null) {
             return;
         }
@@ -227,11 +293,8 @@ public final class ZenithAgentCallback {
                 continue;
             }
             String name = clazz.getName().replace('.', '/');
-            if ("net/minecraft/world/entity/Entity".equals(name)) {
-                pending.add(clazz);
-                continue;
-            }
-            if (!targetNames.contains(name) || !inst.isModifiableClass(clazz)) {
+            if (!transformer.matches(name, clazz.getModule(), clazz.getClassLoader()) || !inst.isModifiableClass(clazz)
+                || (ZenithTransformer.vanilla(name) && !net.minecraft.world.entity.Entity.class.isAssignableFrom(clazz))) {
                 continue;
             }
             pending.add(clazz);
@@ -255,12 +318,12 @@ public final class ZenithAgentCallback {
                         transformed += 10;
                         retransforms.clear();
                     }
-                } catch (Exception exception) {
+                } catch (Exception | LinkageError exception) {
                     for (Class<?> c : retransforms) {
                         try {
                             inst.retransformClasses(c);
                             transformed++;
-                        } catch (Exception e) {
+                        } catch (Exception | LinkageError e) {
                             failed++;
                             TheZenithMod.LOGGER.error(
                                 "[ZenithAgent] retransform failed for {}, continuing with remaining classes",
@@ -285,12 +348,12 @@ public final class ZenithAgentCallback {
                 try {
                     inst.retransformClasses(retransforms.toArray(Class[]::new));
                     transformed += retransforms.size();
-                } catch (Exception exception) {
+                } catch (Exception | LinkageError exception) {
                     for (Class<?> c : retransforms) {
                         try {
                             inst.retransformClasses(c);
                             transformed++;
-                        } catch (Exception e) {
+                        } catch (Exception | LinkageError e) {
                             failed++;
                             TheZenithMod.LOGGER.error(
                                 "[ZenithAgent] retransform failed for {}, continuing with remaining classes",
@@ -334,6 +397,23 @@ public final class ZenithAgentCallback {
         return (double) (runtime.totalMemory() - runtime.freeMemory()) / max;
     }
 
+    public static byte[] writePatchedClass(ClassReader reader, ClassNode node) {
+        //移除java6以下遗留类的栈信息
+        if ((node.version & 0xffff) < Opcodes.V1_6) {
+            for (var method : node.methods) {
+                var instructions = method.instructions.iterator();
+                while (instructions.hasNext()) {
+                    if (instructions.next() instanceof FrameNode) {
+                        instructions.remove();
+                    }
+                }
+            }
+        }
+        ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
+        node.accept(writer);
+        return writer.toByteArray();
+    }
+
     private static final class Patcher implements ClassFileTransformer {
         @Override
         public byte[] transform(Module module, ClassLoader loader
@@ -341,7 +421,7 @@ public final class ZenithAgentCallback {
             if (className == null || classBuffer == null || classBuffer.length == 0) {
                 return null;
             }
-            if (!targets.contains(className)) {
+            if (!transformer.matches(className, module, loader)) {
                 return null;
             }
 
@@ -358,12 +438,11 @@ public final class ZenithAgentCallback {
                     return null;
                 }
 
-                ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
-                node.accept(writer);
-                if (PATCHED.add(className)) {
+                byte[] bytes = writePatchedClass(reader, node);
+                if (DEBUG && PATCHED.add(className)) {
                     TheZenithMod.LOGGER.info("[ZenithAgent] patched {} (post-mixin)", className);
                 }
-                return writer.toByteArray();
+                return bytes;
             } catch (Exception exception) {
                 TheZenithMod.LOGGER.error("[ZenithAgent] failed to modify {}", className, exception);
                 throw new IllegalStateException("Zenith failed to modify " + className, exception);

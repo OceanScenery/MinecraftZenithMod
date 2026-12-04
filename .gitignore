@@ -24,3 +24,6 @@ runs
 run-data
 
 repo
+neoforge*changelog.txt
+/src/generated/
+src/generated/

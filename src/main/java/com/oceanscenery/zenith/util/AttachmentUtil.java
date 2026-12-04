@@ -160,7 +160,7 @@ public class AttachmentUtil {
     }
 
     public static void setHitByZenith(Entity entity, Function<Boolean, Boolean> newValueGetter) {
-        setHitByZenith(entity, newValueGetter, 20);
+        setHitByZenith(entity, newValueGetter, 200);
     }
 
     public static void setHitByZenith(Entity entity, Function<Boolean, Boolean> newValue, long duration) {

@@ -53,9 +53,14 @@ public record MethodData(String owner, String name, String srgName, String desc)
         public static final String DOUBLE = "D";
         public static final String FLOAT = "F";
         public static final String LONG = "J";
+        public static final String BYTE = "B";
 
         public static String ofClass(String innerClassName) {
             return "L" + innerClassName + ";";
+        }
+
+        public static String ofArray(String innerClassName) {
+            return "[" + innerClassName;
         }
 
         public static ParamType of(String... args) {

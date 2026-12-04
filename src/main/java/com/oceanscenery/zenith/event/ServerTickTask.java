@@ -1,8 +1,8 @@
 package com.oceanscenery.zenith.event;
 
 public class ServerTickTask {
-    private final Runnable task;
     private int ticks = 0;
+    private final Runnable task;
     private boolean shouldRun = true;
 
     public ServerTickTask(int ticks, Runnable task) {

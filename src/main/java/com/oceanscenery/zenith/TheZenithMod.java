@@ -14,17 +14,16 @@ import org.slf4j.Logger;
 
 @Mod(TheZenithMod.MOD_ID)
 public class TheZenithMod {
+    public static boolean TERRA_LOADED = false;
     public static final String MOD_ID = "the_zenith_sword";
-
     public static final Logger LOGGER = LogUtils.getLogger();
-
-    public static final boolean TERRA_LOADED = ModList.get().isLoaded("confluence");
 
     public static ResourceLocation loc(String path) {
         return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }
 
     public TheZenithMod(IEventBus modEventBus, ModContainer modContainer) {
+        TERRA_LOADED = ModList.get().isLoaded("confluence");
         ZenithAgentCallback.preload();
         ZenithAgentInstaller.install();
         ZenithDataComponents.DATA_COMPONENTS.register(modEventBus);
@@ -32,7 +31,7 @@ public class TheZenithMod {
         ZenithItems.ITEMS.register(modEventBus);
         ZenithCreativeTab.CREATIVE_TAB.register(modEventBus);
         ZenithEntities.ENTITIES.register(modEventBus);
-        ZenithEntityDataSerializer.MOD_ENTITY_DATA_SERIALIZER.register(modEventBus);
+        ZenithEntityDataSerializers.MOD_ENTITY_DATA_SERIALIZER.register(modEventBus);
         ZenithAttachments.ATTACHMENTS.register(modEventBus);
     }
 }

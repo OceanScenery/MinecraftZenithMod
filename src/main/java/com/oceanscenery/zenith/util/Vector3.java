@@ -62,43 +62,16 @@ public class Vector3 {
         }
     }
 
-    public static Vector3 of(Vec3 vec) {
-        return new Vector3(vec.x, vec.y, vec.z);
-    }
-
-    public static Vector3 fromPitchAndYaw(double pitch, double yaw) {
-        yaw = Math.toRadians(yaw);
-        pitch = Math.toRadians(pitch);
-        return new Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-    }
-
-    public static Vector3[] getReferFromAngle(double pitch, double yaw) {
-        Vector3[] result = new Vector3[3];
-        result[2] = fromPitchAndYaw(pitch, yaw).normalize();
-        pitch = Math.toRadians(pitch);
-        yaw = Math.toRadians(yaw);
-        Vector3 tmp = new Vector3(0, 1, 0).cross(result[2]);
-        result[0] = Math.abs(tmp.length()) < 1e-8 ? new Vector3(Math.cos(-yaw), 0, -Math.sin(-yaw)) : tmp.normalize();
-        result[1] = result[2].cross(result[0]).normalize();
-        return result;
-    }
-
-    public static Vector3[] getReferFromVec(Vector3 vecZ) {
-        Vector3[] result = new Vector3[3];
-        result[2] = vecZ.normalize();
-        Vector3 tmp = new Vector3(0, 1, 0).cross(result[2]);
-        result[0] = Math.abs(tmp.length()) < 1e-8 ? new Vector3(1, 0, 0) : tmp.normalize().multiply(-1);
-        result[1] = result[2].cross(result[0]).normalize();
-        return result;
-    }
-
-    public static void main(String[] args) {
-        System.out.println(PosUtil.calCenPos(10, Math.PI / 4, 0).normalize());
-        System.out.println(new Vector3(0, 0, -1).rot(Quaternion.rotate(new Vector3(0, 1, 0), 5)).normalize());
-    }
-
     public double x() {
         return x;
+    }
+
+    public double y() {
+        return y;
+    }
+
+    public double z() {
+        return z;
     }
 
     public Vector3 setX(double x) {
@@ -106,17 +79,9 @@ public class Vector3 {
         return this;
     }
 
-    public double y() {
-        return y;
-    }
-
     public Vector3 setY(double y) {
         this.y = y;
         return this;
-    }
-
-    public double z() {
-        return z;
     }
 
     public Vector3 setZ(double z) {
@@ -157,11 +122,7 @@ public class Vector3 {
     }
 
     public Vector3 subtract(Vector3 v) {
-        return new Vector3(this.x - v.x, this.y - v.y, this.z - v.z);
-    }
-
-    public Vector3 scale(double x, double y, double z) {
-        return new Vector3(this.x * x, this.y * y, this.z * z);
+        return new Vector3(x - v.x, y - v.y, z - v.z);
     }
 
     public double dot(Vector3 v) {
@@ -190,6 +151,10 @@ public class Vector3 {
 
     public Vector3f toVector3f() {
         return new Vector3f((float) this.x, (float) this.y, (float) this.z);
+    }
+
+    public static Vector3 of(Vec3 vec) {
+        return new Vector3(vec.x, vec.y, vec.z);
     }
 
     public Vector3 rotLerp(double delta, Vector3 start, Vector3 end) {
@@ -221,6 +186,32 @@ public class Vector3 {
         );
     }
 
+    public static Vector3 fromPitchAndYaw(double pitch, double yaw) {
+        yaw = Math.toRadians(yaw);
+        pitch = Math.toRadians(pitch);
+        return new Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    }
+
+    public static Vector3[] getReferFromAngle(double pitch, double yaw) {
+        Vector3[] result = new Vector3[3];
+        result[2] = fromPitchAndYaw(pitch, yaw).normalize();
+        pitch = Math.toRadians(pitch);
+        yaw = Math.toRadians(yaw);
+        Vector3 tmp = new Vector3(0, 1, 0).cross(result[2]);
+        result[0] = Math.abs(tmp.length()) < 1e-8 ? new Vector3(Math.cos(-yaw), 0, -Math.sin(-yaw)) : tmp.normalize();
+        result[1] = result[2].cross(result[0]).normalize();
+        return result;
+    }
+
+    public static Vector3[] getReferFromVec(Vector3 vecZ) {
+        Vector3[] result = new Vector3[3];
+        result[2] = vecZ.normalize();
+        Vector3 tmp = new Vector3(0, 1, 0).cross(result[2]);
+        result[0] = Math.abs(tmp.length()) < 1e-8 ? new Vector3(1, 0, 0) : tmp.normalize().multiply(-1);
+        result[1] = result[2].cross(result[0]).normalize();
+        return result;
+    }
+
     public Vector3 applyOffset(double offset) {
         if (this.length() != 0) {
             return this.add(this.normalize().multiply(offset));
@@ -232,4 +223,5 @@ public class Vector3 {
     public double radiusTo(Vector3 vec) {
         return Math.acos(this.dot(vec) / this.length() / vec.length());
     }
+
 }

@@ -9,10 +9,9 @@ import com.oceanscenery.zenith.registry.ZenithConfigs;
 import com.oceanscenery.zenith.registry.ZenithDataComponents;
 import com.oceanscenery.zenith.registry.ZenithEntities;
 import com.oceanscenery.zenith.registry.ZenithItems;
-import com.oceanscenery.zenith.util.ConfigUtil;
-import com.oceanscenery.zenith.util.DamageHandler;
-import com.oceanscenery.zenith.util.StaticCollections;
-import com.oceanscenery.zenith.util.Vector3;
+import com.oceanscenery.zenith.util.*;
+import com.oceanscenery.zenith.util.DamageHandler.AttackFilter;
+import com.oceanscenery.zenith.util.scanner.EntityRegistrations;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -93,7 +92,7 @@ public class ZenithItem extends Item {
 
     @Override
     public @NotNull InteractionResult useOn(@NotNull UseOnContext context) {
-        return InteractionResult.FAIL;
+        return InteractionResult.PASS;
     }
 
     public boolean canAttack(@NotNull ItemStack usedItem, @NotNull LivingEntity attacker) {
@@ -110,6 +109,10 @@ public class ZenithItem extends Item {
     }
 
     public void attack(@NotNull ItemStack usedItem, LivingEntity attacker, Level level, InteractionHand hand) {
+        this.attack(usedItem, attacker, level, hand, DamageHandler.DEFAULT_FILTER);
+    }
+
+    public void attack(@NotNull ItemStack usedItem, LivingEntity attacker, Level level, InteractionHand hand, AttackFilter filter) {
         if (this.canAttack(usedItem, attacker)) {
             attacker.swing(hand, true);
             usedItem.set(ZenithDataComponents.LAST_USE_TIME, new LastUseTime(level.getGameTime()));
@@ -121,6 +124,9 @@ public class ZenithItem extends Item {
             double farest = -1, nearest = 200;
             ArrayList<Entity> victim = new ArrayList<>();
 
+            if (!level.isClientSide) {
+                EntityRegistrations.appendStaticEntities(level, box, list);
+            }
             for (Entity entity : list) {
                 AABB aabb = entity.getBoundingBox().inflate(2);
                 if (aabb.clip(attacker.getEyePosition(), attacker.getEyePosition().add(initial)).isPresent()) {
@@ -145,45 +151,91 @@ public class ZenithItem extends Item {
             } else {
                 distance = nearest > 150 ? dist : nearest;
             }
+
             if (distance < 8) {
                 distance = 8;
             }
+
             distance += 1;
 
             for (Entity entity : victim) {
                 DamageHandler.applyDirectDamage(attacker, entity, usedItem, 3, (float) attacker.getAttributeValue(Attributes.ATTACK_DAMAGE));
             }
 
-            Random random = new Random();
             int type1 = random.nextInt(1, TYPE_AMOUNT);
             int type2 = random.nextInt(1, TYPE_AMOUNT);
 
-            this.addEntity(level, attacker, usedItem, distance, 0);
-
+            this.addEntity(level, attacker, usedItem, distance, 0, filter);
             double finalDistance = distance;
             StaticCollections.taskList.add(new ServerTickTask(
                 2,
-                () -> this.addEntity(level, attacker, usedItem, finalDistance, type1)
+                () -> this.addEntity(level, attacker, usedItem, finalDistance, type1, filter)
             ));
             StaticCollections.taskList.add(new ServerTickTask(
                 4,
-                () -> this.addEntity(level, attacker, usedItem, finalDistance, type2)
+                () -> this.addEntity(level, attacker, usedItem, finalDistance, type2, filter)
             ));
         }
     }
 
-    @Override
-    public boolean isEnchantable(@NotNull ItemStack stack) {
-        return true;
+    public void attackWithTarget(ItemStack usedItem, LivingEntity attacker, Entity target, Level level, InteractionHand hand, AttackFilter filter) {
+        if (this.canAttack(usedItem, attacker)) {
+            double distance = target.getBoundingBox().getCenter().distanceTo(attacker.getEyePosition());
+            if (distance > 100) {
+                return;
+            }
+
+            attacker.swing(hand, true);
+            usedItem.set(ZenithDataComponents.LAST_USE_TIME, new LastUseTime(attacker.level().getGameTime()));
+            Vector3[] relative = Vector3.getReferFromVec(
+                Vector3.of(target.getBoundingBox().getCenter().subtract(attacker.getEyePosition()))
+            );
+            Vec3 initial = new Vector3(0, 0, 100).VecInNewRefer(relative, Vector3.WORLD).toVec3();
+            AABB box = new AABB(attacker.getEyePosition().add(initial.normalize().multiply(-1, -1, -1)), attacker.getEyePosition().add(initial)).inflate(1);
+            List<Entity> list = new ArrayList<>(level.getEntitiesOfClass(Entity.class, box,
+                entity -> !(entity instanceof ZenithProjectile) && !entity.is(attacker)));
+            if (!level.isClientSide) {
+                EntityRegistrations.appendStaticEntities(level, box, list);
+            }
+            ArrayList<Entity> victim = new ArrayList<>();
+
+            for (Entity entity : list) {
+                AABB aabb = entity.getBoundingBox().inflate(2);
+                if (aabb.clip(attacker.getEyePosition(), attacker.getEyePosition().add(initial)).isPresent()) {
+                    if (filter.canAttack(attacker, entity, usedItem)) {
+                        victim.add(entity);
+                    }
+                }
+            }
+
+            if (distance < 8) {
+                distance = 8;
+            }
+
+            distance += 1;
+
+            for (Entity entity : victim) {
+                DamageHandler.applyDirectDamage(attacker, entity, usedItem, 3, (float) attacker.getAttributeValue(Attributes.ATTACK_DAMAGE));
+            }
+
+            int type1 = random.nextInt(1, TYPE_AMOUNT);
+            int type2 = random.nextInt(1, TYPE_AMOUNT);
+
+            this.addEntity(level, attacker, target, usedItem, distance, 0, filter);
+            double finalDistance = distance;
+            StaticCollections.taskList.add(new ServerTickTask(
+                2,
+                () -> this.addEntity(level, attacker, target, usedItem, finalDistance, type1, filter)
+            ));
+            StaticCollections.taskList.add(new ServerTickTask(
+                4,
+                () -> this.addEntity(level, attacker, target, usedItem, finalDistance, type2, filter)
+            ));
+        }
     }
 
-    @Override
-    public int getEnchantmentValue(@NotNull ItemStack stack) {
-        return 50;
-    }
-
-    public void addEntity(Level level, LivingEntity livingEntity, ItemStack stack, double distance, int type) {
-        if (!level.isClientSide() && stack.is(ZenithItems.ZENITH)) {
+    public void addEntity(Level level, LivingEntity livingEntity, ItemStack stack, double distance, int type, AttackFilter filter) {
+        if (!level.isClientSide && stack.is(ZenithItems.ZENITH.get())) {
             ZenithProjectile zenith = new ZenithProjectile(
                 ZenithEntities.ZENITH_PROJECTILE.get(),
                 level,
@@ -194,6 +246,7 @@ public class ZenithItem extends Item {
                 distance,
                 stack
             );
+            zenith.setFilter(filter);
             Vector3[] reference = Vector3.getReferFromAngle(livingEntity.getXRot(), livingEntity.getYRot());
 
             zenith.setPos(new Vector3(0, 0, -1).VecInNewRefer(
@@ -204,6 +257,36 @@ public class ZenithItem extends Item {
 
             level.addFreshEntity(zenith);
         }
+    }
+
+    public void addEntity(Level level, LivingEntity attacker, Entity target, ItemStack stack, double distance, int type, AttackFilter filter) {
+        if (level.isClientSide || !stack.is(ZenithItems.ZENITH.get())) {
+            return;
+        }
+
+        ZenithProjectile zenith = new ZenithProjectile(
+            ZenithEntities.ZENITH_PROJECTILE.get(),
+            level,
+            attacker,
+            false,
+            Math.toRadians(random.nextFloat() * 360),
+            type,
+            distance,
+            stack
+        );
+        zenith.setFilter(filter);
+
+        Vec3 aimDirection = target.getBoundingBox().getCenter().subtract(attacker.getEyePosition());
+        Vector3[] ref = Vector3.getReferFromVec(Vector3.of(aimDirection));
+        zenith.setPos(
+            new Vector3(0, 0, -1).VecInNewRefer(
+                ref, Vector3.WORLD
+            ).toVec3().add(attacker.getEyePosition())
+        );
+        zenith.setIniRot(PosUtil.rotationFromDirection(aimDirection));
+        zenith.setDamage((float) attacker.getAttributeValue(Attributes.ATTACK_DAMAGE));
+
+        level.addFreshEntity(zenith);
     }
 
     @Override
@@ -224,5 +307,21 @@ public class ZenithItem extends Item {
         stack.set(ZenithDataComponents.DISTANCE, new Distance(distance));
         stack.set(ZenithDataComponents.ATTACK_MODE, attackMode);
         return stack;
+    }
+
+    @Override
+    public boolean isEnchantable(@NotNull ItemStack stack) {
+        if (!ObjectUtil.checkNonNull(stack)) {
+            return false;
+        }
+        return stack.getItem() instanceof ZenithItem;
+    }
+
+    @Override
+    public int getEnchantmentValue(@NotNull ItemStack stack) {
+        if (!ObjectUtil.checkNonNull(stack)) {
+            return 0;
+        }
+        return stack.getItem() instanceof ZenithItem ? 50 : 0;
     }
 }

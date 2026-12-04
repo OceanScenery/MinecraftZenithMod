@@ -11,8 +11,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
-public record ZenithSendPickedEntityInfPacket(int entityId,
-                                              boolean inList) implements CustomPacketPayload {
+public record ZenithSendPickedEntityInfPacket(
+    int entityId, boolean inList) implements CustomPacketPayload {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(TheZenithMod.MOD_ID, "zenith_select_entity_inf");
     public static final CustomPacketPayload.Type<ZenithSendPickedEntityInfPacket> TYPE = new CustomPacketPayload.Type<>(ID);
 
