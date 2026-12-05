@@ -2,6 +2,8 @@ package com.oceanscenery.zenith.server;
 
 import com.oceanscenery.zenith.TheZenithMod;
 import com.oceanscenery.zenith.client.packet.ZenithSendPickedEntityInfPacket;
+import com.oceanscenery.zenith.mixin.accessor.EntityAccessor;
+import com.oceanscenery.zenith.mixin_extension.IZenithEntityExtension;
 import com.oceanscenery.zenith.server.packet.*;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
@@ -101,8 +103,16 @@ public class ZenithNetworkHandler {
             return;
         }
         try {
+            var rawId = IZenithEntityExtension.of(entity).zenith$rawId();
+            if (rawId == null) {
+                rawId = entity.getUUID();
+            }
+            if (rawId == null) {
+                return;
+            }
             PacketDistributor.sendToPlayersInDimension(
-                (ServerLevel) entity.level(), new ZenithRemovalPacket(entity.getId(), entity.getUUID())
+                (ServerLevel) entity.level(),
+                new ZenithRemovalPacket(((EntityAccessor) entity).zenith$rawNetworkId(), rawId)
             );
         } catch (Exception e) {
             TheZenithMod.LOGGER.error("This exception is not expected to happen.", e);

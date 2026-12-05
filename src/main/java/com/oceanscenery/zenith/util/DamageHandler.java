@@ -37,22 +37,35 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.scores.ScoreAccess;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
+import net.neoforged.neoforge.entity.PartEntity;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 public class DamageHandler {
     private static final ThreadLocal<Boolean> inMethod = ThreadLocal.withInitial(() -> false);
 
     public static final AttackFilter DEFAULT_FILTER = (attacker, victim, weapon) -> {
-        if (weapon == null || IZenithEntityExtension.of(victim).zenith$isAllReturn()) {
+        if (weapon == null || attacker == null || victim == null) {
+            return false;
+        }
+        Entity target = victim instanceof PartEntity<?> part && part.getParent() != null ? part.getParent() : victim;
+        boolean markedForRemoval = !(target instanceof Player) && (
+            IZenithEntityExtension.of(victim).zenith$isAllReturn()
+                || (target != victim && IZenithEntityExtension.of(target).zenith$isAllReturn())
+        );
+        if (markedForRemoval && !ConfigUtil.forceRemoval()) {
             return false;
         }
         if (weapon.is(ZenithItems.ZENITH.get())) {
             if (victim instanceof ZenithProjectile) {
                 return false;
+            }
+            if (markedForRemoval) {
+                return true;
             }
             if ((victim instanceof ItemEntity || victim instanceof ExperienceOrb) && !ZenithConfigs.ZENITH_CONFIG.enable_attack_item.get()) {
                 return false;
@@ -112,6 +125,24 @@ public class DamageHandler {
         }
         inMethod.set(true);
         try {
+            if (victim == null) {
+                return false;
+            }
+            if (ConfigUtil.forceRemoval()) {
+                if (!(victim instanceof Player) && IZenithEntityExtension.of(victim).zenith$isAllReturn()) {
+                    tryRemove(victim);
+                    return true;
+                } else if (victim instanceof PartEntity<?> part && part.getParent() != null
+                    && !(part.getParent() instanceof Player)
+                    && IZenithEntityExtension.of(part.getParent()).zenith$isAllReturn()) {
+                    tryRemove(part.getParent());
+                    return true;
+                } else if (!(victim instanceof LivingEntity) && !(victim instanceof PartEntity<?>)) {
+                    tryRemove(victim);
+                    return true;
+                }
+            }
+
             StaticCollections.CURRENT_DAMAGED_ENTITY.get().clear();
             Entity attacker = source.getEntity();
 
@@ -306,7 +337,31 @@ public class DamageHandler {
         }
     }
 
-    private static void finishRemoval(LivingEntity victim) {
+    private static void tryRemove(Entity entity) {
+        if (entity == null || (entity instanceof ZenithProjectile) || !(entity.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        var state = IZenithEntityExtension.of(entity);
+        if (state.zenith$inRemoval()) {
+            return;
+        }
+        state.zenith$setInRemoval(true);
+        try {
+            if (!(entity instanceof Player)) {
+                UUID rawId = state.zenith$rawId();
+                if (rawId != null) {
+                    RemovedEntitiesData.record(serverLevel, rawId);
+                }
+                finishRemoval(entity);
+            }
+        } catch (Exception e) {
+            TheZenithMod.LOGGER.debug("Forced removal failed for {}", entity, e);
+        } finally {
+            state.zenith$setInRemoval(false);
+        }
+    }
+
+    private static void finishRemoval(Entity victim) {
         if (victim instanceof Player) {
             EntityUtil.remove(victim);
             return;

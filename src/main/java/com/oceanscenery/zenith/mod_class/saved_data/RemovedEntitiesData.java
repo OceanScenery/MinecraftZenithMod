@@ -3,9 +3,12 @@ package com.oceanscenery.zenith.mod_class.saved_data;
 import com.mojang.serialization.Codec;
 import com.oceanscenery.zenith.TheZenithMod;
 import com.oceanscenery.zenith.mixin_extension.IZenithEntityExtension;
+import com.oceanscenery.zenith.mod_class.entity.ZenithProjectile;
+import com.oceanscenery.zenith.registry.ZenithConfigs;
+import com.oceanscenery.zenith.util.ConfigUtil;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -45,6 +48,9 @@ public final class RemovedEntitiesData extends SavedData {
     }
 
     public static boolean record(ServerLevel level, UUID id) {
+        if (id == null) {
+            return false;
+        }
         RemovedEntitiesData data = get(level);
         if (!data.removed.add(id)) {
             return false;
@@ -55,7 +61,14 @@ public final class RemovedEntitiesData extends SavedData {
 
     public static boolean contains(ServerLevel level, UUID id) {
         RemovedEntitiesData data = get(level);
-        return data.removed.contains(id);
+        if (ZenithConfigs.CONFIG.isLoaded() && !ConfigUtil.forceRemoval()) {
+            if (!data.removed.isEmpty()) {
+                data.removed.clear();
+                data.setDirty();
+            }
+            return false;
+        }
+        return id != null && data.removed.contains(id);
     }
 
     public static boolean contains(Level level, UUID id) {
@@ -67,11 +80,17 @@ public final class RemovedEntitiesData extends SavedData {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onJoin(EntityJoinLevelEvent event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof LivingEntity living)
-            || living instanceof Player) {
+        Entity entity = event.getEntity();
+        if (!(event.getLevel() instanceof ServerLevel level)
+            || entity instanceof Player
+            || entity instanceof ZenithProjectile) {
             return;
         }
-        if (!IZenithEntityExtension.of(living).zenith$isAllReturn()) {
+        if (ZenithConfigs.CONFIG.isLoaded() && !ConfigUtil.forceRemoval()) {
+            RemovedEntitiesData.contains(level, IZenithEntityExtension.of(entity).zenith$rawId());
+            return;
+        }
+        if (!IZenithEntityExtension.of(entity).zenith$isAllReturn()) {
             return;
         }
         event.setCanceled(true);
