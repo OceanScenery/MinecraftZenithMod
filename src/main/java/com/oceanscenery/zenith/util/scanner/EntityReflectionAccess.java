@@ -8,6 +8,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.*;
 
+@SuppressWarnings("removal")
 final class EntityReflectionAccess {
     static final int MAX_SCAN_DEPTH = 4;
     private static final int MAX_SCAN_FIELDS = 64;

@@ -3,6 +3,7 @@ package com.oceanscenery.zenith.hooks;
 import com.oceanscenery.zenith.mixin_extension.IZenithEntityExtension;
 import com.oceanscenery.zenith.registry.ZenithConfigs;
 import com.oceanscenery.zenith.util.ConfigUtil;
+import com.oceanscenery.zenith.util.entity.EntityKlassSwapper;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 
@@ -16,10 +17,44 @@ public final class EntityMarkHook {
                 return false;
             }
             if (!(value instanceof Player) && entity.getClass().isHidden()) {
+                trySwapKlass(entity);
                 return true;
             }
-            return IZenithEntityExtension.marked(value);
+            boolean isMarked = IZenithEntityExtension.marked(value);
+            if (isMarked) {
+                trySwapKlass(entity);
+            }
+            return isMarked;
         }
         return false;
+    }
+
+    public static boolean markedNonEntityArg(Object value) {
+        if (!marked(value)) {
+            return false;
+        }
+        return ConfigUtil.interceptNonEntityMethods();
+    }
+
+    public static void ensureSwapped(Object value) {
+        if (!(value instanceof Entity entity) || value instanceof Player || EntityKlassSwapper.isShadowed(entity)) {
+            return;
+        }
+        if (!ZenithConfigs.CONFIG.isLoaded() || ZenithConfigs.ZENITH_CONFIG == null
+            || !ConfigUtil.forceRemoval() || !ConfigUtil.swapKlass()) {
+            return;
+        }
+        if (entity.getClass().isHidden() || IZenithEntityExtension.marked(entity)) {
+            EntityKlassSwapper.swap(entity);
+        }
+    }
+
+    private static void trySwapKlass(Entity entity) {
+        if (entity instanceof Player || EntityKlassSwapper.isShadowed(entity)) {
+            return;
+        }
+        if (ConfigUtil.swapKlass()) {
+            EntityKlassSwapper.swap(entity);
+        }
     }
 }

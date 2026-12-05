@@ -11,6 +11,8 @@ public class ZenithConfig {
     public static final String RESCAN_STATIC_ENTITY_CONTAINERS_DESCRIPTION_CH = "开启容器扫描后，强制移除时会定期复扫其他模组的静态容器，清理重新登记的实体引用。开启此项可能造成卡顿。";
     public static final String REPLACE_ENTITY_CLASS_POINTER_EN = "Controls whether forced removal replaces the target entity's class pointer.";
     public static final String REPLACE_ENTITY_CLASS_POINTER_CH = "控制强制移除时是否替换目标实体的类指针。";
+    public static final String INTERCEPT_NON_ENTITY_METHODS_EN = "Controls whether forced removal intercepts non-entity methods that accept a marked entity as an argument. Turn this off if you encounter crashes with other mods.";
+    public static final String INTERCEPT_NON_ENTITY_METHODS_CH = "控制强制移除时是否拦截接收被标记实体作为参数的非实体类方法。若与其他模组冲突或崩溃，请关闭此选项。";
     public final ModConfigSpec.DoubleValue ensured_damage_for_non_player;
     public final ModConfigSpec.DoubleValue ensured_damage_for_player;
     public final ModConfigSpec.DoubleValue default_damage;
@@ -25,6 +27,7 @@ public class ZenithConfig {
     public final ModConfigSpec.BooleanValue scanContainer;
     public final ModConfigSpec.BooleanValue rescanStaticEntityContainers;
     public final ModConfigSpec.BooleanValue replaceEntityClassPointer;
+    public final ModConfigSpec.BooleanValue interceptNonEntityMethods;
 
     public ZenithConfig(ModConfigSpec.Builder builder) {
         builder.comment("combat").push("attack_damage");
@@ -45,6 +48,7 @@ public class ZenithConfig {
         scanContainer = builder.comment(CONTAINER_SCAN_EN).define("scan_container", false);
         rescanStaticEntityContainers = builder.comment(RESCAN_STATIC_ENTITY_CONTAINERS_DESCRIPTION_EN).define("rescan_static_entity_containers", false);
         replaceEntityClassPointer = builder.comment(REPLACE_ENTITY_CLASS_POINTER_EN).define("replace_entity_class_pointer", true);
+        interceptNonEntityMethods = builder.comment(INTERCEPT_NON_ENTITY_METHODS_EN).define("intercept_non_entity_methods", true);
         builder.pop();
     }
 }

@@ -65,13 +65,16 @@ public final class EntityKlassSwapper {
             return true;
         }
 
-        Class<?> twin = define(current);
-        if (twin == null) {
-            return false;
-        }
-
         CLEANING.set(true);
-        return swap(entity, twin);
+        try {
+            Class<?> twin = define(current);
+            if (twin == null) {
+                return false;
+            }
+            return swap(entity, twin);
+        } finally {
+            CLEANING.set(false);
+        }
     }
 
     public static boolean swap(Object target, Class<?> replacementClass) {

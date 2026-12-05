@@ -51,6 +51,8 @@ public class ModLanguageProvider extends LanguageProvider {
             add("the_zenith_sword.configuration.scan_container.tooltip", ZenithConfig.CONTAINER_SCAN_CH);
             add("the_zenith_sword.configuration.replace_entity_class_pointer", "替换实体类指针");
             add("the_zenith_sword.configuration.replace_entity_class_pointer.tooltip", ZenithConfig.REPLACE_ENTITY_CLASS_POINTER_CH);
+            add("the_zenith_sword.configuration.intercept_non_entity_methods", "拦截非实体类方法");
+            add("the_zenith_sword.configuration.intercept_non_entity_methods.tooltip", ZenithConfig.INTERCEPT_NON_ENTITY_METHODS_CH);
             add("the_zenith_sword.configuration.rescan_static_entity_containers", "周期复扫静态实体容器");
             add("the_zenith_sword.configuration.rescan_static_entity_containers.tooltip", ZenithConfig.RESCAN_STATIC_ENTITY_CONTAINERS_DESCRIPTION_CH);
             add("the_zenith_sword.configuration.handheld_zenith_size", "手持天顶剑大小");
@@ -136,6 +138,8 @@ public class ModLanguageProvider extends LanguageProvider {
             add("the_zenith_sword.configuration.scan_container.tooltip", ZenithConfig.CONTAINER_SCAN_EN);
             add("the_zenith_sword.configuration.replace_entity_class_pointer", "Replace entity class pointer");
             add("the_zenith_sword.configuration.replace_entity_class_pointer.tooltip", ZenithConfig.REPLACE_ENTITY_CLASS_POINTER_EN);
+            add("the_zenith_sword.configuration.intercept_non_entity_methods", "Intercept non-entity methods");
+            add("the_zenith_sword.configuration.intercept_non_entity_methods.tooltip", ZenithConfig.INTERCEPT_NON_ENTITY_METHODS_EN);
             add("the_zenith_sword.configuration.rescan_static_entity_containers", "Rescan static entity containers");
             add("the_zenith_sword.configuration.rescan_static_entity_containers.tooltip", ZenithConfig.RESCAN_STATIC_ENTITY_CONTAINERS_DESCRIPTION_EN);
             add("the_zenith_sword.configuration.handheld_zenith_size", "Held Zenith Sword Size");

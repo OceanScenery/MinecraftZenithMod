@@ -89,6 +89,10 @@ public class ConfigUtil {
         return ZenithConfigs.ZENITH_CONFIG.rescanStaticEntityContainers.get();
     }
 
+    public static boolean interceptNonEntityMethods() {
+        return ZenithConfigs.ZENITH_CONFIG.interceptNonEntityMethods.get();
+    }
+
     public static ItemAttributeModifiers defaultAttributeModifiersByConfig() {
         if (!ZenithConfigs.CONFIG.isLoaded() || ZenithConfigs.ZENITH_CONFIG == null) {
             return ItemAttributeModifiers.EMPTY;

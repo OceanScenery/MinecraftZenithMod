@@ -250,7 +250,7 @@ public final class LivingTotalPatcher {
                 continue;
             }
             //对于已经处理过的类不做处理
-            if (alreadyPatched(m, vanilla) || (argumentsOnly && startsWithMarkCheck(m, false))) {
+            if (alreadyPatched(m, vanilla) || startsWithMarkCheck(m, false)) {
                 continue;
             }
             //当前方法的返回值
@@ -269,6 +269,24 @@ public final class LivingTotalPatcher {
             head.add(start);
             //临时的判断,不修改返回布尔和void类型以外的方法
             if (!callSuper && (result.getSort() == Type.OBJECT || result.getSort() == Type.ARRAY)) {
+                if (!vanilla) {
+                    InsnList swapHead = new InsnList();
+                    int slot = instance ? 1 : 0;
+                    for (Type arg : args) {
+                        if (arg.getSort() == Type.OBJECT && entityArguments.computeIfAbsent(arg.getInternalName(),
+                            name -> mayBeEntityArgument(name, owner, loader))) {
+                            appendEnsureSwapped(swapHead, slot);
+                        }
+                        slot += arg.getSize();
+                    }
+                    if (checkSelf) {
+                        appendEnsureSwapped(swapHead, 0);
+                    }
+                    if (swapHead.size() > 0) {
+                        m.instructions.insert(swapHead);
+                        changed = true;
+                    }
+                }
                 continue;
             }
             //如果为true，代表有可能要直接返回默认值而不是调用父类方法（即参数合法性检查优先于调用父类方法）
@@ -278,7 +296,7 @@ public final class LivingTotalPatcher {
                 for (Type arg : args) {
                     if (arg.getSort() == Type.OBJECT && entityArguments.computeIfAbsent(arg.getInternalName(),
                         name -> mayBeEntityArgument(name, owner, loader))) {
-                        branchIfMarked(head, slot, fallback);
+                        branchIfMarked(head, slot, fallback, !entity);
                         usesFallback = true;
                     }
                     //检查下一个
@@ -286,7 +304,7 @@ public final class LivingTotalPatcher {
                 }
             }
             if (checkSelf) {
-                branchIfMarked(head, 0, callSuper ? parent : fallback);
+                branchIfMarked(head, 0, callSuper ? parent : fallback, false);
                 usesFallback |= !callSuper;
             }
             //把语句插在开头
@@ -353,10 +371,21 @@ public final class LivingTotalPatcher {
      * @param slot   局部变量的序号
      * @param target 跳转目标
      */
-    private static void branchIfMarked(InsnList out, int slot, LabelNode target) {
+    private static void branchIfMarked(InsnList out, int slot, LabelNode target, boolean nonEntityArg) {
         out.add(new VarInsnNode(ALOAD, slot));
-        out.add(new MethodInsnNode(INVOKESTATIC, MARK_HOOK, "marked", "(Ljava/lang/Object;)Z", false));
+        out.add(new MethodInsnNode(
+            INVOKESTATIC,
+            MARK_HOOK,
+            nonEntityArg ? "markedNonEntityArg" : "marked",
+            "(Ljava/lang/Object;)Z",
+            false
+        ));
         out.add(new JumpInsnNode(IFNE, target));
+    }
+
+    private static void appendEnsureSwapped(InsnList out, int slot) {
+        out.add(new VarInsnNode(ALOAD, slot));
+        out.add(new MethodInsnNode(INVOKESTATIC, MARK_HOOK, "ensureSwapped", "(Ljava/lang/Object;)V", false));
     }
 
     //获取类型对应的栈帧类型
@@ -419,6 +448,8 @@ public final class LivingTotalPatcher {
             && n.getNext() instanceof MethodInsnNode call
             && call.getOpcode() == INVOKESTATIC
             && (MARK_HOOK.equals(call.owner) || EXTENSION.equals(call.owner))
-            && "marked".equals(call.name) && "(Ljava/lang/Object;)Z".equals(call.desc);
+            && (("marked".equals(call.name) && "(Ljava/lang/Object;)Z".equals(call.desc))
+            || ("markedNonEntityArg".equals(call.name) && "(Ljava/lang/Object;)Z".equals(call.desc))
+            || ("ensureSwapped".equals(call.name) && "(Ljava/lang/Object;)V".equals(call.desc)));
     }
 }
