@@ -93,8 +93,7 @@ public class ConfigUtil {
     }
 
     public static boolean redirectDamageAction(
-        LivingEntity livingVictim, float prevCheckedHealth, float postCheckedHealth, float damage, DamageSource source
-    ) {
+        LivingEntity livingVictim, float prevCheckedHealth, float postCheckedHealth, float damage, DamageSource source) {
         if (forceRemoval()) {
             return DamageHandler.decideDeath(livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
         } else {

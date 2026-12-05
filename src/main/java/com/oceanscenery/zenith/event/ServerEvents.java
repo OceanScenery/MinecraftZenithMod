@@ -34,6 +34,7 @@ public class ServerEvents {
         registrations.clear();
         StaticCollections.checkedVictims.clear();
         StaticCollections.taskList.clear();
+        StaticCollections.CURRENT_DAMAGED_ENTITY.remove();
     }
 
     @SubscribeEvent

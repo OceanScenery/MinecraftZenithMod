@@ -1,6 +1,7 @@
 package com.oceanscenery.agent.patcher;
 
 import com.oceanscenery.agent.LivingClassFinder;
+import com.oceanscenery.agent.util.MethodConst;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
@@ -13,9 +14,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import static org.objectweb.asm.Opcodes.*;
 
 public final class LivingTotalPatcher {
-    private static final String ENTITY = "net/minecraft/world/entity/Entity";
-    private static final String EXTENSION = "com/oceanscenery/zenith/mixin_extension/IZenithEntityExtension";
-    private static final String MARK_HOOK = "com/oceanscenery/zenith/hooks/EntityMarkHook";
+    private static final String ENTITY = MethodConst.ClassName.ENTITY;
+    private static final String EXTENSION = MethodConst.ClassName.I_ZENITH_ENTITY_EXTENSION;
+    private static final String MARK_HOOK = MethodConst.ClassName.ENTITY_MARK_HOOK;
     //要捕获的潜在异常
     private static final String[] EXCEPTIONS = {
         "java/lang/NullPointerException", "java/lang/IllegalArgumentException", "java/util/NoSuchElementException",
@@ -24,8 +25,8 @@ public final class LivingTotalPatcher {
 
     //用于保存一个类的父类，实现的接口以及声明的方法
     //methods为methodName->access的映射
-    private record Header(String parent, List<String> interfaces, Map<String, Integer> methods,
-                          boolean isInterface) {
+    private record Header(
+        String parent, List<String> interfaces, Map<String, Integer> methods, boolean isInterface) {
     }
 
     //特殊实例，用于表明没有成功读取有效的类信息
@@ -219,6 +220,11 @@ public final class LivingTotalPatcher {
         return transform(owner, loader, vanilla, entity, false);
     }
 
+    /**
+     * 字节码转换
+     * @param argumentsOnly 只对方法参数作检查
+     * @return 是否转换成功
+     */
     private static boolean transform(ClassNode owner, ClassLoader loader, boolean vanilla, boolean entity, boolean argumentsOnly) {
         boolean changed = false;
         Map<String, Boolean> entityArguments = new HashMap<>();

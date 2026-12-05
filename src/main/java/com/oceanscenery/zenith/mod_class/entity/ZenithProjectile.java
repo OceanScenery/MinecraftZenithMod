@@ -98,7 +98,9 @@ public class ZenithProjectile extends Entity implements TraceableEntity {
             && this.cachedOwner.getUUID().equals(uuid)) {
             return this.cachedOwner;
         }
-        if (uuid == null) return null;
+        if (uuid == null) {
+            return null;
+        }
         Entity byId = this.level().getEntity(this.getOwnerID());
         this.cachedOwner = byId != null && uuid.equals(byId.getUUID()) ? byId : LevelUtil.getEntity(this.level(), uuid);
         return this.cachedOwner;
@@ -248,7 +250,6 @@ public class ZenithProjectile extends Entity implements TraceableEntity {
         super.tick();
         Entity owner = this.getOwner();
         if (owner == null) {
-            // Spawn and entity metadata can arrive on different client ticks.
             if (!this.level().isClientSide() || this.tickCount > STAGE_COUNT) {
                 this.discard();
             }
@@ -258,7 +259,7 @@ public class ZenithProjectile extends Entity implements TraceableEntity {
         if (!this.level().isClientSide() && this.getOwnerID() != realId) {
             this.setOwnerID(realId);
         }
-        Vector3 pos = PosUtil.calPos(this.getDistance(), this.getLocalProgress(), this.getAngle());
+        Vector3 pos = PosUtil.calPos(this.getDistance(), this.getProgress(), this.getAngle());
         Vector3[] reference = this.getReference();
         Vector3[] world = Vector3.WORLD;
 

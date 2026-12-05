@@ -197,12 +197,13 @@ public class ZenithNetworkHandler {
     }
 
     private static SyncZenithMarkPacket forcedRemovalPacket(Entity entity) {
-        return new SyncZenithMarkPacket(entity.getId(), entity.getUUID(), SyncZenithMarkPacket.FORCED_REMOVAL,
-            0L, 0L, true, 0f);
+        return new SyncZenithMarkPacket(
+            entity.getId(), entity.getUUID(), SyncZenithMarkPacket.FORCED_REMOVAL,
+            0L, 0L, true, 0f
+        );
     }
 
     public static void syncForcedRemoval(Entity entity) {
-        // A client may retain the boss even when the original tracker has stopped tracking it.
         CHANNEL.send(PacketDistributor.DIMENSION.with(() -> entity.level().dimension()), forcedRemovalPacket(entity));
     }
 

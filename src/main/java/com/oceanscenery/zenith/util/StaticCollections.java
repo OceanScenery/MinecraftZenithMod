@@ -12,4 +12,6 @@ public class StaticCollections {
     public static final Queue<ServerTickTask> taskList = new ArrayDeque<>();
     public static final ThreadLocal<Set<Entity>> REMOVE_MARK
         = ThreadLocal.withInitial(() -> Collections.newSetFromMap(new IdentityHashMap<>()));
+    public static final ThreadLocal<Set<Entity>> CURRENT_DAMAGED_ENTITY
+        = ThreadLocal.withInitial(() -> Collections.newSetFromMap(new WeakHashMap<>()));
 }

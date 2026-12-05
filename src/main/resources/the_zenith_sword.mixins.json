@@ -20,8 +20,8 @@
     "accessor.PlayerAccessor",
     "accessor.ServerChunkCacheAccessor",
     "accessor.ServerLevelAccessor",
-    "accessor.TrackedEntityAccessor",
-    "accessor.ServerPlayerAccessor"
+    "accessor.ServerPlayerAccessor",
+    "accessor.TrackedEntityAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
@@ -31,8 +31,8 @@
   },
   "client": [
     "accessor.ClientLevelAccessor",
-    "accessor.TransientEntitySectionManagerAccessor",
     "accessor.KeyMappingAccessor",
+    "accessor.TransientEntitySectionManagerAccessor",
     "client.ClientLevelTickMixin",
     "client.EntityRenderDispatcherMixin",
     "client.ItemInHandLayerMixin",
@@ -40,5 +40,8 @@
     "client.KeyMappingMixin"
   ],
   "refmap": "the_zenith_sword.refmap.json",
-  "plugin": "com.oceanscenery.zenith.mixin.ZenithMixinPlugin"
+  "plugin": "com.oceanscenery.zenith.mixin.ZenithMixinPlugin",
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  }
 }

@@ -1,5 +1,6 @@
 package com.oceanscenery.agent.patcher;
 
+import com.oceanscenery.agent.util.MethodConst;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
 import org.objectweb.asm.tree.analysis.*;
@@ -9,16 +10,13 @@ import java.util.*;
 import static org.objectweb.asm.Opcodes.*;
 
 public final class LivingLootPatcher {
-    private static final String HOOK = "com/oceanscenery/zenith/util/entity/ForcedLoot";
-    private static final String SOURCE = "(Lnet/minecraft/world/damagesource/DamageSource;";
-    //"target":"METHOD",
-    // "class":"net.minecraft.world.entity.LivingEntity",
-    // "methodName":"m_6667_",
-    // "methodDesc":"(Lnet/minecraft/world/damagesource/DamageSource;)V"
     private static final Set<String> ROOTS = Set.of(
-        "dropAllDeathLoot" + SOURCE + ")V", "m_6668_" + SOURCE + ")V",
-        "dropFromLootTable" + SOURCE + "Z)V", "m_7625_" + SOURCE + "Z)V",
-        "dropCustomDeathLoot" + SOURCE + "IZ)V", "m_7472_" + SOURCE + "IZ)V"
+        MethodConst.MethodDatas.DROP_ALL_DEATH_LOOT.name() + MethodConst.MethodDatas.DROP_ALL_DEATH_LOOT.desc(),
+        MethodConst.MethodDatas.DROP_ALL_DEATH_LOOT.srgName() + MethodConst.MethodDatas.DROP_ALL_DEATH_LOOT.desc(),
+        MethodConst.MethodDatas.DROP_FROM_LOOT_TABLE.name() + MethodConst.MethodDatas.DROP_FROM_LOOT_TABLE.desc(),
+        MethodConst.MethodDatas.DROP_FROM_LOOT_TABLE.srgName() + MethodConst.MethodDatas.DROP_FROM_LOOT_TABLE.desc(),
+        MethodConst.MethodDatas.DROP_CUSTOM_LOOT.name() + MethodConst.MethodDatas.DROP_CUSTOM_LOOT.desc(),
+        MethodConst.MethodDatas.DROP_CUSTOM_LOOT.srgName() + MethodConst.MethodDatas.DROP_CUSTOM_LOOT.desc()
     );
     private static final Set<String> SPAWN = Set.of("spawnAtLocation", "m_19983_", "m_19998_", "m_20000_", "m_5552_");
     private static final Type ITEM_ENTITY = Type.getObjectType("net/minecraft/world/entity/item/ItemEntity");
@@ -95,6 +93,7 @@ public final class LivingLootPatcher {
                     && call.desc.endsWith(")" + ITEM_ENTITY.getDescriptor())
                     || (call.name.equals("addFreshEntity") || call.name.equals("m_7967_"))
                     && call.desc.equals("(Lnet/minecraft/world/entity/Entity;)Z")
+                    && before.getStackSize() > 0
                     && ITEM_ENTITY.equals(before.getStack(before.getStackSize() - 1).getType())) {
                     calls.add(call);
                 } else if (owner.name.equals(call.owner)) {
@@ -150,7 +149,7 @@ public final class LivingLootPatcher {
             //跳转指令跳到前面的指令，或者是switch语句，或者是钩子方法则不做处理
             if (node instanceof JumpInsnNode jump && code.indexOf(jump.label) <= code.indexOf(jump)
                 || node instanceof TableSwitchInsnNode || node instanceof LookupSwitchInsnNode
-                || node instanceof MethodInsnNode call && HOOK.equals(call.owner)) {
+                || node instanceof MethodInsnNode call && MethodConst.ClassName.FORCED_LOOT.equals(call.owner)) {
                 return false;
             }
         }
@@ -218,12 +217,12 @@ public final class LivingLootPatcher {
             };
             hook.add(new VarInsnNode(ALOAD, 0));
             hook.add(new LdcInsnNode(forced));
-            hook.add(new MethodInsnNode(INVOKESTATIC, HOOK, "operand", "(ILjava/lang/Object;I)I", false));
+            hook.add(new MethodInsnNode(INVOKESTATIC, MethodConst.ClassName.FORCED_LOOT, "operand", "(ILjava/lang/Object;I)I", false));
             code.insertBefore(guard, hook);
             if (choice.skipElse() != null && choice.skipElse().getOpcode() == GOTO) {
                 InsnList check = new InsnList();
                 check.add(new VarInsnNode(ALOAD, 0));
-                check.add(new MethodInsnNode(INVOKESTATIC, HOOK, "active", "(Ljava/lang/Object;)Z", false));
+                check.add(new MethodInsnNode(INVOKESTATIC, MethodConst.ClassName.FORCED_LOOT, "active", "(Ljava/lang/Object;)Z", false));
                 code.insertBefore(choice.skipElse(), check);
                 choice.skipElse().setOpcode(IFEQ);
             }

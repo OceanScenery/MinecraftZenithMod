@@ -8,15 +8,15 @@ import com.oceanscenery.zenith.event.ServerTickTask;
 import com.oceanscenery.zenith.hooks.Hooks;
 import com.oceanscenery.zenith.mixin.accessor.*;
 import com.oceanscenery.zenith.mixin_extension.IZenithEntityExtension;
+import com.oceanscenery.zenith.mod_class.ZenithDamageSource;
+import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithHealthMark;
+import com.oceanscenery.zenith.mod_class.entity.ZenithProjectile;
+import com.oceanscenery.zenith.mod_class.saved_data.RemovedEntitiesData;
 import com.oceanscenery.zenith.registry.ZenithConfigs;
 import com.oceanscenery.zenith.registry.ZenithItems;
 import com.oceanscenery.zenith.server.ZenithNetworkHandler;
 import com.oceanscenery.zenith.util.entity.EntityUtil;
 import com.oceanscenery.zenith.util.entity.ForcedLoot;
-import com.oceanscenery.zenith.mod_class.ZenithDamageSource;
-import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithHealthMark;
-import com.oceanscenery.zenith.mod_class.entity.ZenithProjectile;
-import com.oceanscenery.zenith.mod_class.saved_data.RemovedEntitiesData;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -111,6 +111,7 @@ public class DamageHandler {
         }
         inMethod.set(true);
         try {
+            StaticCollections.CURRENT_DAMAGED_ENTITY.get().clear();
             Entity attacker = source.getEntity();
 
             if (attacker == null || !(attacker.level() instanceof ServerLevel)) {
@@ -176,6 +177,7 @@ public class DamageHandler {
             return true;
         } finally {
             inMethod.set(false);
+            StaticCollections.CURRENT_DAMAGED_ENTITY.get().clear();
         }
     }
 
@@ -241,9 +243,11 @@ public class DamageHandler {
             shouldCheck = true;
         }
 
-        livingVictim.setHealth(health);
-        if (CapabilitiesHandler.getHealth(livingVictim) != null) {
-            CapabilitiesHandler.setHealth(livingVictim, health);
+        if (!StaticCollections.CURRENT_DAMAGED_ENTITY.get().contains(livingVictim)) {
+            livingVictim.setHealth(health);
+            if (CapabilitiesHandler.getHealth(livingVictim) != null) {
+                CapabilitiesHandler.setHealth(livingVictim, health);
+            }
         }
         float postCheckedHealth = livingVictim.getHealth();
 
@@ -251,8 +255,8 @@ public class DamageHandler {
             ZenithAgentCallback.onMismatch(livingVictim.getClass());
         }
 
-        boolean forceRemoval = ConfigUtil.redirectDamageAction(
-            livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
+        boolean forceRemoval = StaticCollections.CURRENT_DAMAGED_ENTITY.get().contains(livingVictim) ?
+            true : ConfigUtil.redirectDamageAction(livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
 
         if (shouldCheck && livingVictim.level() instanceof ServerLevel serverLevel) {
             checkDeath(livingVictim, serverLevel, source);
@@ -263,8 +267,8 @@ public class DamageHandler {
     }
 
     public static boolean decideDeath(
-        LivingEntity livingVictim, float prevCheckedHealth, float postCheckedHealth, float damage, DamageSource source
-    ) {
+        LivingEntity livingVictim, float prevCheckedHealth,
+        float postCheckedHealth, float damage, DamageSource source) {
         if (postCheckedHealth >= prevCheckedHealth && !livingVictim.isDeadOrDying()) {
             return true;
         } else if (livingVictim.isDeadOrDying() || livingVictim.getHealth() <= 0f) {
@@ -396,7 +400,7 @@ public class DamageHandler {
                 if (time < 1000 && !ConfigUtil.forceRemoval()) {
                     StaticCollections.taskList.add(
                         new ServerTickTask(
-                            time, () -> {
+                            time + 1, () -> {
                             if (livingEntity.isRemoved()) {
                                 return;
                             }
@@ -408,6 +412,7 @@ public class DamageHandler {
                 ((LivingEntityAccessor) livingEntity).setDead(true);
             } else {
                 CapabilitiesHandler.setHealth(livingEntity, Math.min(20f, livingEntity.getMaxHealth()));
+                livingEntity.setHealth(20f);
             }
         }
     }

@@ -224,7 +224,7 @@ public final class ZenithAgentInstaller {
         }
 
         try {
-            Class<?> instrumentationImpl = Class.forName("sun.instrument.InstrumentationImpl");
+            Class<?> instrumentationImpl = Class.forName(MethodConst.ClassName.INSTRUMENTATION_IMPL.replace('/', '.'));
             MethodHandle loadAgent;
             try {
                 loadAgent = lookup.findStatic(
@@ -272,7 +272,7 @@ public final class ZenithAgentInstaller {
     }
 
     private static NativeLibrary instruments() throws ClassNotFoundException {
-        Class.forName(MethodConst.INSTRUMENTATION_IMPL.replace('/', '.'));
+        Class.forName(MethodConst.ClassName.INSTRUMENTATION_IMPL.replace('/', '.'));
         try {
             return NativeLibrary.getInstance("instrument");
         } catch (UnsatisfiedLinkError ignored) {

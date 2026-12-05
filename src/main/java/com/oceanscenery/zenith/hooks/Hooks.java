@@ -172,8 +172,7 @@ public final class Hooks {
         IZenithHealthMark mark = CapabilitiesHandler.getHealth(living);
         if (mark != null
             && mark.valid(living)
-            && mark.value() <= 0f
-            && CapabilitiesHandler.hitByZenith(living)) {
+            && mark.value() <= 0f) {
             return true;
         }
         return false;
@@ -186,8 +185,7 @@ public final class Hooks {
         IZenithHealthMark mark = CapabilitiesHandler.getHealth(living);
         if (mark != null
             && mark.valid(living)
-            && mark.value() <= 0f
-            && CapabilitiesHandler.hitByZenith(living)) {
+            && mark.value() <= 0f) {
             return true;
         }
         return false;

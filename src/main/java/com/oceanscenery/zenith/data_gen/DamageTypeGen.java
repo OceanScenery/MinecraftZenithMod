@@ -15,40 +15,40 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.Set;
 
-@Mod.EventBusSubscriber(modid = TheZenithMod.MOD_ID,bus = Mod.EventBusSubscriber.Bus.MOD)
+@Mod.EventBusSubscriber(modid = TheZenithMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class DamageTypeGen {
     @SubscribeEvent
     public static void registerDamageTypes(GatherDataEvent event) {
         event.getGenerator().addProvider(
-                false,
-                new DatapackBuiltinEntriesProvider(
-                        event.getGenerator().getPackOutput(),
-                        event.getLookupProvider(),
-                        new RegistrySetBuilder().add(
-                                Registries.DAMAGE_TYPE, bootstrap->{
-                                    bootstrap.register(
-                                            ZenithDamageTypes.ZENITH,
-                                            new DamageType(
-                                                    "player",
-                                                    DamageScaling.WHEN_CAUSED_BY_LIVING_NON_PLAYER,
-                                                    0.1f,
-                                                    DamageEffects.HURT,
-                                                    DeathMessageType.DEFAULT)
-                                    );
-                                    bootstrap.register(
-                                            ZenithDamageTypes.ZENITH_KNOCKBACK,
-                                            new DamageType(
-                                                    "player",
-                                                    DamageScaling.WHEN_CAUSED_BY_LIVING_NON_PLAYER,
-                                                    0.1f,
-                                                    DamageEffects.HURT,
-                                                    DeathMessageType.DEFAULT
-                                            )
-                                    );
-                                }
-                        ),
-                        Set.of(TheZenithMod.MOD_ID)
-                )
+            false,
+            new DatapackBuiltinEntriesProvider(
+                event.getGenerator().getPackOutput(),
+                event.getLookupProvider(),
+                new RegistrySetBuilder().add(
+                    Registries.DAMAGE_TYPE, bootstrap -> {
+                        bootstrap.register(
+                            ZenithDamageTypes.ZENITH,
+                            new DamageType(
+                                "player",
+                                DamageScaling.WHEN_CAUSED_BY_LIVING_NON_PLAYER,
+                                0.1f,
+                                DamageEffects.HURT,
+                                DeathMessageType.DEFAULT)
+                        );
+                        bootstrap.register(
+                            ZenithDamageTypes.ZENITH_KNOCKBACK,
+                            new DamageType(
+                                "player",
+                                DamageScaling.WHEN_CAUSED_BY_LIVING_NON_PLAYER,
+                                0.1f,
+                                DamageEffects.HURT,
+                                DeathMessageType.DEFAULT
+                            )
+                        );
+                    }
+                ),
+                Set.of(TheZenithMod.MOD_ID)
+            )
         );
     }
 }
