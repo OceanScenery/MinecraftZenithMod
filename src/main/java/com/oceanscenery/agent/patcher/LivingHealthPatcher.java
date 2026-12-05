@@ -1,27 +1,13 @@
 package com.oceanscenery.agent.patcher;
 
 import com.oceanscenery.agent.ZenithTransformer;
+import com.oceanscenery.agent.util.MethodConst;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
 import java.util.Set;
 
 public final class LivingHealthPatcher {
-    private static final String LIVING_ENTITY = "net/minecraft/world/entity/LivingEntity";
-    private static final String OBJECT = "java/lang/Object";
-    private static final String GET_HEALTH_NAME = "getHealth";
-    private static final String GET_HEALTH_SRG_NAME = "m_21223_";
-    private static final String GET_HEALTH_DESCRIPTOR = "()F";
-    private static final String IS_DEAD_OR_DYING_NAME = "isDeadOrDying";
-    private static final String IS_DEAD_OR_DYING_SRG_NAME = "m_21224_";
-    private static final String IS_DEAD_OR_DYING_DESCRIPTOR = "()Z";
-    private static final String IS_ALIVE_NAME = "isAlive";
-    private static final String IS_ALIVE_SRG_NAME = "m_6084_";
-    private static final String IS_ALIVE_DESCRIPTOR = "()Z";
-    private static final String SET_HEALTH_NAME = "setHealth";
-    private static final String SET_HEALTH_SRG_NAME = "m_21153_";
-    private static final String SET_HEALTH_DESCRIPTOR = "(F)V";
-
     private final Set<String> targetNames;
 
     public LivingHealthPatcher(Set<String> targets) {
@@ -47,7 +33,7 @@ public final class LivingHealthPatcher {
     }
 
     private boolean processGetHealth(MethodNode method) {
-        if (!match(method, GET_HEALTH_NAME, GET_HEALTH_SRG_NAME, GET_HEALTH_DESCRIPTOR)) {
+        if (!MethodConst.MethodDatas.GET_HEALTH.compareWith(method)) {
             return false;
         }
         if ((method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE | Opcodes.ACC_STATIC)) != 0) {
@@ -59,6 +45,9 @@ public final class LivingHealthPatcher {
              instruction != null;
              instruction = instruction.getNext()) {
             if (instruction.getOpcode() != Opcodes.FRETURN) {
+                continue;
+            }
+            if (isHookCall(previousValidCode(instruction), ZenithTransformer.GET_HEALTH_RETURN, ZenithTransformer.GET_HEALTH_RETURN_DES)) {
                 continue;
             }
 
@@ -79,7 +68,7 @@ public final class LivingHealthPatcher {
     }
 
     private boolean processSetHealth(MethodNode method) {
-        if (!match(method, SET_HEALTH_NAME, SET_HEALTH_SRG_NAME, SET_HEALTH_DESCRIPTOR)) {
+        if (!MethodConst.MethodDatas.SET_HEALTH.compareWith(method)) {
             return false;
         }
 
@@ -89,6 +78,9 @@ public final class LivingHealthPatcher {
 
         AbstractInsnNode ins = method.instructions.getFirst();
         if (ins == null) {
+            return false;
+        }
+        if (hasHeadHookCall(method, ZenithTransformer.SET_HEALTH_HEAD, ZenithTransformer.SET_HEALTH_HEAD_DES)) {
             return false;
         }
 
@@ -108,7 +100,7 @@ public final class LivingHealthPatcher {
     }
 
     private boolean processIsDeadOrDying(MethodNode method) {
-        if (!match(method, IS_DEAD_OR_DYING_NAME, IS_DEAD_OR_DYING_SRG_NAME, IS_DEAD_OR_DYING_DESCRIPTOR)) {
+        if (!MethodConst.MethodDatas.IS_DEAD_OR_DYING.compareWith(method)) {
             return false;
         }
 
@@ -121,6 +113,9 @@ public final class LivingHealthPatcher {
              instruction != null;
              instruction = instruction.getNext()) {
             if (instruction.getOpcode() != Opcodes.IRETURN) {
+                continue;
+            }
+            if (isHookCall(previousValidCode(instruction), ZenithTransformer.IS_DEAD_OR_DYING_RETURN, ZenithTransformer.IS_DEAD_OR_DYING_RETURN_DES)) {
                 continue;
             }
 
@@ -141,7 +136,7 @@ public final class LivingHealthPatcher {
     }
 
     private boolean processIsAlive(MethodNode method) {
-        if (!match(method, IS_ALIVE_NAME, IS_ALIVE_SRG_NAME, IS_ALIVE_DESCRIPTOR)) {
+        if (!MethodConst.MethodDatas.IS_ALIVE.compareWith(method)) {
             return false;
         }
 
@@ -154,6 +149,9 @@ public final class LivingHealthPatcher {
              instruction != null;
              instruction = instruction.getNext()) {
             if (instruction.getOpcode() != Opcodes.IRETURN) {
+                continue;
+            }
+            if (isHookCall(previousValidCode(instruction), ZenithTransformer.IS_ALIVE_RETURN, ZenithTransformer.IS_ALIVE_RETURN_DES)) {
                 continue;
             }
 
@@ -173,8 +171,33 @@ public final class LivingHealthPatcher {
         return flag;
     }
 
-    private static boolean match(MethodNode method, String officialName, String mappedName, String descriptor) {
-        return descriptor.equals(method.desc)
-            && (officialName.equals(method.name) || mappedName.equals(method.name));
+    private static AbstractInsnNode previousValidCode(AbstractInsnNode node) {
+        AbstractInsnNode prev = node.getPrevious();
+        while (prev != null && prev.getOpcode() < 0) {
+            prev = prev.getPrevious();
+        }
+        return prev;
+    }
+
+    private static boolean isHookCall(AbstractInsnNode node, String name, String desc) {
+        return node instanceof MethodInsnNode call
+            && call.getOpcode() == Opcodes.INVOKESTATIC
+            && ZenithTransformer.HOOKS.equals(call.owner)
+            && name.equals(call.name)
+            && desc.equals(call.desc);
+    }
+
+    private static boolean hasHeadHookCall(MethodNode method, String name, String desc) {
+        AbstractInsnNode node = method.instructions.getFirst();
+        for (int seen = 0; seen < 4 && node != null; node = node.getNext()) {
+            if (node.getOpcode() < 0) {
+                continue;
+            }
+            seen++;
+            if (isHookCall(node, name, desc)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

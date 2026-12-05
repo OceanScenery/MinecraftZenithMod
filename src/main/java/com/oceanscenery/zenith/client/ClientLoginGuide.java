@@ -51,7 +51,7 @@ public final class ClientLoginGuide {
                 case 2 -> minecraft.gui.hud.getChat()
                     .addClientSystemMessage(Component.translatable(line, ZenithKeyMappings.OPEN_GHOST_CONFIG.getTranslatedKeyMessage()));
                 case 3 -> minecraft.gui.hud.getChat()
-                    .addClientSystemMessage(Component.translatable(line, ZenithKeyMappings.TOGGLE_ATTACK_BLACKLIST.getTranslatedKeyMessage()));
+                    .addClientSystemMessage(Component.translatable(line, ZenithKeyMappings.TOGGLE_BLACKLIST.getTranslatedKeyMessage()));
                 default -> minecraft.gui.hud.getChat()
                     .addClientSystemMessage(Component.translatable(line));
             }

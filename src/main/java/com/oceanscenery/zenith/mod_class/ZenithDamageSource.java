@@ -92,7 +92,7 @@ public class ZenithDamageSource extends DamageSource {
         return this.filterData;
     }
 
-    public boolean canAttack(Entity victim){
-        return this.getFilter().canAttack(this.getEntity(),victim,this.weapon);
+    public boolean canAttack(Entity victim) {
+        return this.getFilter().canAttack(this.getEntity(), victim, this.weapon);
     }
 }

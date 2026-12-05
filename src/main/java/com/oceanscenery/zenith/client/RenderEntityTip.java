@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -38,7 +39,8 @@ public class RenderEntityTip {
             event.getPoseStack(),
             RenderTypes.LINES,
             (pose, vertexConsumer) -> {
-                Shapes.create(box).forAllEdges((x1, y1, z1, x2, y2, z2) -> {
+                VoxelShape shape = Shapes.create(box);
+                shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
                     Vector3f normal = (new Vector3f((float) (x2 - x1), (float) (y2 - y1), (float) (z2 - z1))).normalize();
                     vertexConsumer.addVertex(pose, (float) (x1), (float) (y1), (float) (z1)).setColor(0xFFFF3333).setNormal(pose, normal).setLineWidth(2f);
                     vertexConsumer.addVertex(pose, (float) (x2), (float) (y2), (float) (z2)).setColor(0xFFFF3333).setNormal(pose, normal).setLineWidth(2f);

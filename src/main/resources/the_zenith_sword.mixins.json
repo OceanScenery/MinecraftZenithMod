@@ -6,7 +6,9 @@
     "EntityMixin",
     "ItemEntityMixin",
     "LivingEntityMixin",
+    "LootPoolMixin",
     "MinecraftServerMixin",
+    "ServerLevelTickMixin",
     "accessor.ChunkMapAccessor",
     "accessor.EntityAccessor",
     "accessor.EntityEquipmentAccessor",
@@ -19,7 +21,9 @@
     "accessor.PlayerAccessor",
     "accessor.ServerChunkCacheAccessor",
     "accessor.ServerLevelAccessor",
-    "accessor.ServerPlayerAccessor"
+    "accessor.ServerPlayerAccessor",
+    "accessor.TrackedEntityAccessor",
+    "accessor.TransientEntitySectionManagerAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
@@ -31,9 +35,17 @@
     "accessor.ClientLevelAccessor",
     "accessor.KeyMappingAccessor",
     "client.ArmedEntityRenderStateMixin",
-    "client.FirstPersonHandsAndItemsMixin",
+    "client.ClientLevelTickMixin",
+    "client.EntityRenderDispatcherMixin",
+    "client.EntityRenderStateMixin",
+    "client.ItemInHandLayerMixin",
+    "client.ItemInHandRendererMixin",
     "client.KeyMappingMixin",
-    "client.ToggleKeyMappingMixin"
+    "client.ToggleKeyMappingMixin",
+    "client.FirstPersonHandsAndItemsMixin"
   ],
-  "plugin": "com.oceanscenery.zenith.mixin.ZenithMixinPlugin"
+  "plugin": "com.oceanscenery.zenith.mixin.ZenithMixinPlugin",
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  }
 }

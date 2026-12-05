@@ -28,6 +28,7 @@ import net.minecraft.world.entity.EntityType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import org.jspecify.annotations.NonNull;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -92,18 +93,16 @@ public final class ZenithBlacklistCommand {
         );
     }
 
+    @SuppressWarnings("CheckStyle")
     private static CommandSourceStack selectorSource(CommandSourceStack source) {
         return source.permissions().hasPermission(Permissions.COMMANDS_ENTITY_SELECTORS)
-            ? source : source.withPermission(new PermissionSet() {
-            @Override
-            public boolean hasPermission(Permission permission) {
+            ? source : source.withPermission(permission -> {
                 if (source.permissions().hasPermission(permission)) {
                     return true;
                 } else {
                     return permission == Permissions.COMMANDS_ENTITY_SELECTORS;
                 }
-            }
-        });
+            });
     }
 
     private static Entity resolveSingleEntity(CommandContext<CommandSourceStack> context)

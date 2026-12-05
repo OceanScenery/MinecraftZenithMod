@@ -11,6 +11,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 public final class ZenithUpgradeItem extends Item {
     public ZenithUpgradeItem(Properties properties) {
@@ -18,7 +19,7 @@ public final class ZenithUpgradeItem extends Item {
     }
 
     @Override
-    public InteractionResult use(@NotNull Level level, @NotNull Player player, @NotNull InteractionHand hand) {
+    public @NonNull InteractionResult use(@NotNull Level level, @NotNull Player player, @NotNull InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         ZenithSlot slot = AttachmentUtil.getSlot(player);
         if (slot.valid()) {

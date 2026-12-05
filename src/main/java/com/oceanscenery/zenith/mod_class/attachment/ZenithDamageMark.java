@@ -2,7 +2,6 @@ package com.oceanscenery.zenith.mod_class.attachment;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import com.oceanscenery.zenith.mod_class.config.InvalidDamageAction;
 import com.oceanscenery.zenith.util.ConfigUtil;
 import net.minecraft.core.UUIDUtil;
 
@@ -33,7 +32,7 @@ public class ZenithDamageMark {
     }
 
     public HashMap<UUID, Float> getMap() {
-        if (ConfigUtil.invalidAction() != InvalidDamageAction.DELAYED) {
+        if (ConfigUtil.forceRemoval()) {
             this.marks.clear();
         }
         return this.marks;

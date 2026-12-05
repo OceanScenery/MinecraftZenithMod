@@ -32,7 +32,7 @@ public final class Hooks {
 
     private static final Pattern DRAGON_PATTERN = Pattern.compile("^iceandfire[^:]*:[^_]*_dragon$");
 
-    private static final Function<Entity, Optional<Integer>> SPECIAL_TIME = entity -> {
+    public static final Function<Entity, Optional<Integer>> SPECIAL_TIME = entity -> {
         String id = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
         if (id.equals("minecraft:ender_dragon")) {
             return Optional.of(200);
@@ -45,6 +45,9 @@ public final class Hooks {
         }
         if (id.contains("ender_dragon")) {
             return Optional.of(200);
+        }
+        if (id.equals("twist:twist")) {
+            return Optional.of(500);
         }
         return Optional.empty();
     };
@@ -60,11 +63,13 @@ public final class Hooks {
         try {
             if (AttachmentUtil.hitByZenith(entity)) {
                 ZenithHealthMark mark = AttachmentUtil.getHealth(entity);
+                float val;
                 if (mark == null || !mark.valid(entity)) {
-                    return ((EntityAccessor) entity).getRealEntityData().get(LivingEntityAccessor.getHealthId());
+                    val = ((EntityAccessor) entity).getRealEntityData().get(LivingEntityAccessor.getHealthId());
                 } else {
-                    return mark.value();
+                    val = mark.value();
                 }
+                return Math.max(0f, val);
             }
             return origin;
         } finally {
@@ -125,8 +130,8 @@ public final class Hooks {
     }
 
     public static void beforeSetHealth(float value, LivingEntity self) {
-        ((EntityAccessor) self).getRealEntityData().set(LivingEntityAccessor.getHealthId(), value);
         if (value <= self.getHealth() && AttachmentUtil.hitByZenith(self)) {
+            ((EntityAccessor) self).getRealEntityData().set(LivingEntityAccessor.getHealthId(), value);
             AttachmentUtil.setHealth(self, value);
         }
     }
@@ -255,67 +260,6 @@ public final class Hooks {
             return origin;
         }
         return Math.max(origin, living.deathTime);
-    }
-
-    public static void onRemoveEnd(Object mustEntity, Object reason) {
-        try {
-            if (mustEntity instanceof Entity entity && AttachmentUtil.hitByZenith(entity)) {
-                if (entity instanceof Player || entity.level().isClientSide()) {
-                    return;
-                }
-                if (entity instanceof ZenithProjectile) {
-                    return;
-                }
-                if (((EntityAccessor) entity).zenith$getRemovalReason() != null || IZenithEntityExtension.of(entity).zenith$removed()) {
-                    return;
-                }
-                if (!entity.level().isClientSide()) {
-                    Entity.RemovalReason real = null;
-                    if (reason instanceof Entity.RemovalReason reason1) {
-                        real = reason1;
-                    }
-                    if (reason instanceof String name) {
-                        if (name.equals("killed")) {
-                            if (!(entity instanceof LivingEntity livingEntity) || livingEntity.isDeadOrDying()) {
-                                real = Entity.RemovalReason.KILLED;
-                            }
-                        }
-                        if (name.equals("discarded")) {
-                            real = Entity.RemovalReason.DISCARDED;
-                        }
-                    }
-                    if (((EntityAccessor) entity).zenith$getRemovalReason() == null && real != null) {
-                        IZenithEntityExtension.of(entity).zenith$remove();
-                        ((EntityAccessor) entity).zenith$setRemovalReason(real);
-                        if (real.shouldDestroy()) {
-                            entity.stopRiding();
-                        }
-                        entity.getPassengers().forEach(Entity::stopRiding);
-                        ((EntityAccessor) entity).zenith$getLevelCallback().onRemove(real);
-                    }
-                }
-            }
-        } catch (Throwable t) {
-            TheZenithMod.LOGGER.error("Found an Throwable when removing an entity", t);
-        }
-    }
-
-    public static boolean modifyIsRemoved(boolean origin, Object mustEntity) {
-        if (mustEntity instanceof Entity entity) {
-            if (entity.level().isClientSide()) {
-                return origin;
-            }
-            if (entity instanceof ZenithProjectile) {
-                return origin;
-            }
-            if (IZenithEntityExtension.of(entity).zenith$removed()) {
-                if (((EntityAccessor) entity).zenith$getRemovalReason() == null) {
-                    ((EntityAccessor) entity).zenith$setRemovalReason(Entity.RemovalReason.KILLED);
-                }
-                return true;
-            }
-        }
-        return origin;
     }
 
     public static boolean shouldIgnoreKnockBack(DamageSource source, Object entity) {

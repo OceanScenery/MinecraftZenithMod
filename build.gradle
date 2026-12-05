@@ -31,6 +31,9 @@ sourceSets {
     agent {
         java.setSrcDirs(['src/agent/java'])
     }
+    bootstrapHooks {
+        java.setSrcDirs(['src/bootstrapHooks/java'])
+    }
 }
 
 repositories {
@@ -180,6 +183,18 @@ tasks.named('jar', Jar) {
     exclude 'com/oceanscenery/zenith/class_bytecode/common/LivingEntityHealthPatcher*.class'
     exclude 'com/oceanscenery/zenith/class_bytecode/common/LivingEntityHurtPatcher*.class'
     exclude 'META-INF/services/net.neoforged.neoforgespi.transformation.ClassProcessor'
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.version,
+                'Implementation-Vendor'   : mod_authors,
+                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
+                'MixinConfigs'            : "${mod_id}.mixins.json"
+        ])
+    }
 }
 
 // Example configuration to allow publishing using the maven-publish plugin
@@ -218,10 +233,20 @@ tasks.register('agentJar', Jar) {
     }
 }
 
-// Make /zenith_agent.jar available to ZenithAgentInstaller at runtime.
+tasks.register('bootstrapHooksJar', Jar) {
+    archiveFileName = 'zenith_bootstrap_hooks.jar'
+    destinationDirectory = layout.buildDirectory.dir('agent')
+    from sourceSets.bootstrapHooks.output
+}
+
+// Make /zenith_agent.jar and /zenith_bootstrap_hooks.jar available at runtime.
 tasks.named('processResources', ProcessResources).configure {
     dependsOn tasks.named('agentJar')
+    dependsOn tasks.named('bootstrapHooksJar')
     from(tasks.named('agentJar')) {
+        into '/'
+    }
+    from(tasks.named('bootstrapHooksJar')) {
         into '/'
     }
 }

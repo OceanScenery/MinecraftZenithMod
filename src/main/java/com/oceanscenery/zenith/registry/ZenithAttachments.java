@@ -1,8 +1,5 @@
 package com.oceanscenery.zenith.registry;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
-import com.mojang.serialization.MapCodec;
 import com.oceanscenery.zenith.TheZenithMod;
 import com.oceanscenery.zenith.mod_class.attachment.*;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -11,8 +8,6 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
 
 public class ZenithAttachments {
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(

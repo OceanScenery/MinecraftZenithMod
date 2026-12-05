@@ -40,6 +40,7 @@ import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 
@@ -108,7 +109,7 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
     }
 
     @Override
-    public boolean shouldRender(ZenithProjectile entity, Frustum frustum, double x, double y, double z, float partialTick) {
+    public boolean shouldRender(ZenithProjectile entity, @NonNull Frustum frustum, double x, double y, double z, float partialTick) {
         return true;
     }
 
