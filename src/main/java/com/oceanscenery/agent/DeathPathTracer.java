@@ -19,7 +19,8 @@ public final class DeathPathTracer {
 
     /**
      * 追踪结果：包含是否追踪成功，目标方法调用（即哪些方法最后可以到达预期的收尾结果），以及调用的方法路径（比如die->customProcess()->Helper.remove()）
-     * @param status 是否找到目标这个结果对应的状态
+     *
+     * @param status    是否找到目标这个结果对应的状态
      * @param goalCalls 找到的所有收尾目标
      * @param chainDesc 调用链描述
      */
@@ -315,7 +316,7 @@ public final class DeathPathTracer {
     }
 
     /**
-     * 类字节码发生变化后，只移除这个类的分析缓存。
+     * 类字节码发生变化后，移除这个类的分析缓存
      */
     public void invalidate(String internalName) {
         this.runtimeClasses.remove(internalName);
@@ -324,9 +325,10 @@ public final class DeathPathTracer {
 
     /**
      * 从对应类中获取符合描述的方法信息
+     *
      * @param owner 要查找的类的类名
-     * @param name 方法名
-     * @param desc 方法描述
+     * @param name  方法名
+     * @param desc  方法描述
      * @return 找到的方法信息
      */
     private ClassInfo.MethodInfo findMethod(String owner, String name, String desc) {

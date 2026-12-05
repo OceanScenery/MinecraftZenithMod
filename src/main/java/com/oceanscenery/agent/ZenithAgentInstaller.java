@@ -1,6 +1,9 @@
 package com.oceanscenery.agent;
 
+import com.oceanscenery.agent.util.MethodConst;
 import com.oceanscenery.zenith.TheZenithMod;
+import com.sun.jna.*;
+import com.sun.jna.ptr.IntByReference;
 import sun.misc.Unsafe;
 
 import java.io.InputStream;
@@ -11,10 +14,14 @@ import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 @SuppressWarnings("removal")
 public final class ZenithAgentInstaller {
     private static final String AGENT_RESOURCE = "/zenith_agent.jar";
+    private static final String AGENT_CALLBACK = "com.oceanscenery.agent.ZenithAgentCallback";
+    private static final String CALLBACK_PROPERTY = "zenith.agent.callback";
+    private static final String CALLBACK_ARGS_PROPERTY = "zenith.agent.callback.args";
     private static final String SELF_ATTACH_PROPERTY = "jdk.attach.allowAttachSelf";
 
     private static final boolean FORCE_USE_LOAD_AGENT = Boolean.getBoolean("zenith.agent.config.force_load_agent_without_touch");
@@ -22,6 +29,7 @@ public final class ZenithAgentInstaller {
     private static boolean failed = false;
     private static boolean attempted = false;
     private static boolean lateAttempted = false;
+    private static boolean preAttempted = false;
 
     private ZenithAgentInstaller() {
     }
@@ -77,13 +85,7 @@ public final class ZenithAgentInstaller {
                 loadAgentWithoutAttach(agentFile, null);
             } catch (Throwable t2) {
                 TheZenithMod.LOGGER.error("[ZenithAgent] in-process loadAgent failed", t2);
-                try {
-                    //loadAgentViaJmx(agentFile);
-                    throw new RuntimeException("Banned this way of loading Agent");
-                } catch (Throwable t3) {
-                    failed = true;
-                    TheZenithMod.LOGGER.error("[ZenithAgent] failed to load agent by all means.");
-                }
+                failed = !loadAgentViaNative(agentFile, null);
             }
         }
     }
@@ -111,7 +113,28 @@ public final class ZenithAgentInstaller {
                 TheZenithMod.LOGGER.info("[ZenithAgent] late agent loaded in-process");
             } catch (Throwable t2) {
                 TheZenithMod.LOGGER.error("[ZenithAgent] in-process late loadAgent failed", t2);
+                loadAgentViaNative(agentJar, ZenithAgentCallback.LATE_AGENT_ARGS);
             }
+        }
+    }
+
+    public static synchronized void installPreAgent() {
+        if (preAttempted) {
+            return;
+        }
+        preAttempted = true;
+        Path agentJar = AgentJarHolder.getAgentJar();
+        if (agentJar == null) {
+            TheZenithMod.LOGGER.error("[ZenithAgent] failed to load agent jar file for the pre agent.");
+            return;
+        }
+
+        try {
+            loadAgentWithoutAttach(agentJar, ZenithAgentCallback.PRE_AGENT_ARGS);
+            TheZenithMod.LOGGER.info("[ZenithAgent] pre agent loaded in-process");
+        } catch (Throwable failure) {
+            TheZenithMod.LOGGER.error("[ZenithAgent] in-process pre loadAgent failed", failure);
+            loadAgentViaNative(agentJar, ZenithAgentCallback.PRE_AGENT_ARGS);
         }
     }
 
@@ -142,7 +165,7 @@ public final class ZenithAgentInstaller {
         long offset = unsafe.staticFieldOffset(allowAttachSelf);
         unsafe.putBoolean(base, offset, true);
 
-        TheZenithMod.LOGGER.info("[ZenithAgent] 已通过 Unsafe 打开 ALLOW_ATTACH_SELF");
+        TheZenithMod.LOGGER.info("[ZenithAgent] turn ALLOW_ATTACH_SELF into true.");
     }
 
     private static void attach(Path agentJar, String options) throws Exception {
@@ -173,7 +196,7 @@ public final class ZenithAgentInstaller {
 
     private static MethodHandles.Lookup implLookup() throws Exception {
         Class<?> lookupClass = Class.forName("java.lang.invoke.MethodHandles$Lookup");
-        Field f = lookupClass.getDeclaredField("IMPL_LOOKUP");   // 这个字段没有被过滤
+        Field f = lookupClass.getDeclaredField("IMPL_LOOKUP");//这个字段没有被过滤
         Unsafe unsafe = getUnsafe();
         Object base = unsafe.staticFieldBase(f);
         long off = unsafe.staticFieldOffset(f);
@@ -184,7 +207,6 @@ public final class ZenithAgentInstaller {
         String path = agentJar.toAbsolutePath().toString();
         MethodHandles.Lookup lookup = implLookup();
         ClassLoader system = ClassLoader.getSystemClassLoader();
-        //挂到系统路径
         MethodHandle append = lookup.findVirtual(
             system.getClass(),
             "appendToClassPathForInstrumentation",
@@ -192,17 +214,130 @@ public final class ZenithAgentInstaller {
         );
         append.invoke(system, path);
 
-        MethodHandle loadAgent = lookup.findStatic(
-            Class.forName("sun.instrument.InstrumentationImpl"),
-            "loadAgent",
-            options == null
-                ? MethodType.methodType(void.class, String.class)
-                : MethodType.methodType(void.class, String.class, String.class)
-        );
+        Class.forName(AGENT_CALLBACK, false, ZenithAgentInstaller.class.getClassLoader());
+        String previousCallback = System.getProperty(CALLBACK_PROPERTY);
+        String previousArgs = System.getProperty(CALLBACK_ARGS_PROPERTY);
+        System.setProperty(CALLBACK_PROPERTY, AGENT_CALLBACK);
         if (options == null) {
-            loadAgent.invoke(path);
+            System.clearProperty(CALLBACK_ARGS_PROPERTY);
         } else {
-            loadAgent.invoke(path, options);
+            System.setProperty(CALLBACK_ARGS_PROPERTY, options);
+        }
+
+        try {
+            Class<?> instrumentationImpl = Class.forName(MethodConst.ClassName.INSTRUMENTATION_IMPL.replace('/', '.'));
+            MethodHandle loadAgent;
+            try {
+                loadAgent = lookup.findStatic(
+                    instrumentationImpl,
+                    "loadAgent",
+                    MethodType.methodType(void.class, String.class)
+                );
+            } catch (NoSuchMethodException ignored) {
+                loadAgent = lookup.findStatic(
+                    instrumentationImpl,
+                    "loadAgent0",
+                    MethodType.methodType(void.class, String.class)
+                );
+            }
+            loadAgent.invoke(path);
+        } finally {
+            restoreProperty(CALLBACK_PROPERTY, previousCallback);
+            restoreProperty(CALLBACK_ARGS_PROPERTY, previousArgs);
+        }
+    }
+
+    private static void restoreProperty(String key, String value) {
+        if (value == null) {
+            System.clearProperty(key);
+        } else {
+            System.setProperty(key, value);
+        }
+    }
+
+    private static Pointer javaVm() {
+        NativeLibrary jvm = NativeLibrary.getInstance("jvm");
+        Function getCreatedJavaVms = jvm.getFunction("JNI_GetCreatedJavaVMs");
+
+        Memory vmBuffer = new Memory(Native.POINTER_SIZE);
+        vmBuffer.clear();
+        IntByReference vmCount = new IntByReference();
+
+        int result = getCreatedJavaVms.invokeInt(new Object[]{vmBuffer, 1, vmCount.getPointer()});
+
+        Pointer vm = vmBuffer.getPointer(0);
+        if (result != 0 || vmCount.getValue() == 0 || vm == null) {
+            throw new IllegalStateException("Failed to get vm: " + result);
+        }
+        return vm;
+    }
+
+    private static NativeLibrary instruments() throws ClassNotFoundException {
+        Class.forName(MethodConst.ClassName.INSTRUMENTATION_IMPL.replace('/', '.'));
+        try {
+            return NativeLibrary.getInstance("instrument");
+        } catch (UnsatisfiedLinkError ignored) {
+        }
+
+        String fileName = System.mapLibraryName("instrument");
+        Path javaHome = Path.of(System.getProperty("java.home"));
+        List<Path> candidates = List.of(
+            javaHome.resolve("bin").resolve(fileName),
+            javaHome.resolve("lib").resolve(fileName),
+            javaHome.resolve("lib/server").resolve(fileName)
+        );
+        for (Path possible : candidates) {
+            if (Files.isRegularFile(possible)) {
+                return NativeLibrary.getInstance(possible.toAbsolutePath().toString());
+            }
+        }
+
+        throw new UnsatisfiedLinkError(
+            "Cannot find native instrument library: " + fileName
+        );
+    }
+
+    private static boolean loadAgentViaNative(Path agentJar, String options) {
+        if (agentJar == null) {
+            return false;
+        }
+        String path = agentJar.toAbsolutePath().normalize().toString();
+
+        try {
+            Pointer javaVm = javaVm();
+            NativeLibrary inst = instruments();
+            Function agentOnAttach = inst.getFunction("Agent_OnAttach");
+
+            Class.forName(AGENT_CALLBACK, false, ZenithAgentInstaller.class.getClassLoader());
+
+            String previousCallback = System.getProperty(CALLBACK_PROPERTY);
+            String previousArgs = System.getProperty(CALLBACK_ARGS_PROPERTY);
+
+            System.setProperty(CALLBACK_PROPERTY, AGENT_CALLBACK);
+            if (options == null) {
+                System.clearProperty(CALLBACK_ARGS_PROPERTY);
+            } else {
+                System.setProperty(CALLBACK_ARGS_PROPERTY, options);
+            }
+
+            try {
+                int result = agentOnAttach.invokeInt(new Object[]{
+                    javaVm,
+                    path,
+                    Pointer.NULL
+                });
+
+                if (result != 0) {
+                    throw new IllegalStateException("Agent_OnAttach failed: " + result);
+                }
+            } finally {
+                restoreProperty(CALLBACK_PROPERTY, previousCallback);
+                restoreProperty(CALLBACK_ARGS_PROPERTY, previousArgs);
+            }
+            return true;
+        } catch (Throwable t) {
+            TheZenithMod.LOGGER.error("[ZenithAgent] failed to load agent via native instrument.", t);
+            return false;
         }
     }
 

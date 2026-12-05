@@ -2,18 +2,22 @@ package com.oceanscenery.zenith.util;
 
 import com.oceanscenery.agent.ZenithAgentCallback;
 import com.oceanscenery.zenith.TheZenithMod;
-import com.oceanscenery.zenith.mixin.accessor.EntityAccessor;
-import com.oceanscenery.zenith.mixin.accessor.LivingEntityAccessor;
-import com.oceanscenery.zenith.mixin.accessor.PlayerAccessor;
-import com.oceanscenery.zenith.mixin.accessor.ServerPlayerAccessor;
+import com.oceanscenery.zenith.event.ServerEvents;
+import com.oceanscenery.zenith.event.ServerTickTask;
+import com.oceanscenery.zenith.hooks.Hooks;
+import com.oceanscenery.zenith.mixin.accessor.*;
+import com.oceanscenery.zenith.mixin_extension.IZenithEntityExtension;
 import com.oceanscenery.zenith.mod_class.ZenithDamageSource;
 import com.oceanscenery.zenith.mod_class.attachment.ZenithHealthMark;
-import com.oceanscenery.zenith.mod_class.attachment.ZenithHitMark;
 import com.oceanscenery.zenith.mod_class.data_component.AttackMode;
 import com.oceanscenery.zenith.mod_class.entity.ZenithProjectile;
+import com.oceanscenery.zenith.mod_class.saved_data.RemovedEntitiesData;
 import com.oceanscenery.zenith.registry.ZenithConfigs;
 import com.oceanscenery.zenith.registry.ZenithDataComponents;
 import com.oceanscenery.zenith.registry.ZenithItems;
+import com.oceanscenery.zenith.server.ZenithNetworkHandler;
+import com.oceanscenery.zenith.util.entity.EntityUtil;
+import com.oceanscenery.zenith.util.entity.ForcedLoot;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -43,7 +47,7 @@ public class DamageHandler {
     private static final ThreadLocal<Boolean> inMethod = ThreadLocal.withInitial(() -> false);
 
     public static final AttackFilter DEFAULT_FILTER = (attacker, victim, weapon) -> {
-        if (weapon == null) {
+        if (weapon == null || IZenithEntityExtension.of(victim).zenith$isAllReturn()) {
             return false;
         }
         if (weapon.is(ZenithItems.ZENITH.get())) {
@@ -108,6 +112,7 @@ public class DamageHandler {
         }
         inMethod.set(true);
         try {
+            StaticCollections.CURRENT_DAMAGED_ENTITY.get().clear();
             Entity attacker = source.getEntity();
 
             if (attacker == null || !(attacker.level() instanceof ServerLevel serverLevel)) {
@@ -159,12 +164,7 @@ public class DamageHandler {
             }
 
             for (Map.Entry<LivingEntity, VictimRecord> current : new ArrayList<>(StaticCollections.checkedVictims.entrySet())) {
-                float factor;
-                if (ConfigUtil.bypass()) {
-                    factor = 1f;
-                } else {
-                    factor = (float) ConfigUtil.ensuredDamage((current.getKey() instanceof Player));
-                }
+                float factor = (float) ConfigUtil.ensuredDamageFor(current.getKey());
 
                 LivingEntity currVictim = current.getKey();
                 VictimRecord currRecord = current.getValue();
@@ -173,6 +173,8 @@ public class DamageHandler {
 
                 if (realDamage < expectedDamage) {
                     setHealthAndHurt(currVictim, currRecord.initialHealth - expectedDamage, source);
+                } else {
+                    setHealthAndHurt(currVictim, currVictim.getHealth() - 0.1f, source);
                 }
             }
 
@@ -182,6 +184,7 @@ public class DamageHandler {
             return true;
         } finally {
             inMethod.set(false);
+            StaticCollections.CURRENT_DAMAGED_ENTITY.get().clear();
         }
     }
 
@@ -247,33 +250,90 @@ public class DamageHandler {
             shouldCheck = true;
         }
 
-        livingVictim.setHealth(health);
-        AttachmentUtil.setHealth(livingVictim, health);
+        if (!StaticCollections.CURRENT_DAMAGED_ENTITY.get().contains(livingVictim)) {
+            livingVictim.setHealth(health);
+            AttachmentUtil.setHealth(livingVictim, health);
+        }
         float postCheckedHealth = livingVictim.getHealth();
 
-        if (healthMismatch(livingVictim)) {
+        if (stateMismatch(livingVictim)) {
             ZenithAgentCallback.onMismatch(livingVictim.getClass());
         }
 
-        ConfigUtil.redirectDamageAction(livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
+        boolean forceRemoval = StaticCollections.CURRENT_DAMAGED_ENTITY.get().contains(livingVictim) ?
+            true : ConfigUtil.redirectDamageAction(livingVictim, prevCheckedHealth, postCheckedHealth, damage, source);
 
         if (shouldCheck && livingVictim.level() instanceof ServerLevel serverLevel) {
             checkDeath(livingVictim, serverLevel, source);
         }
-    }
-
-    public static void decideDeath(LivingEntity livingVictim, float prevCheckedHealth, float postCheckedHealth, float damage, DamageSource source) {
-        if (postCheckedHealth >= prevCheckedHealth && !livingVictim.isDeadOrDying()) {
-            deathProcess(livingVictim, source);
-        } else if (livingVictim.isDeadOrDying() || livingVictim.getHealth() <= 0f) {
+        if (forceRemoval) {
             deathProcess(livingVictim, source);
         }
     }
 
+    public static boolean decideDeath(
+        LivingEntity livingVictim, float prevCheckedHealth,
+        float postCheckedHealth, float damage, DamageSource source) {
+        if (postCheckedHealth >= prevCheckedHealth && !livingVictim.isDeadOrDying()) {
+            return true;
+        } else if (livingVictim.isDeadOrDying() || livingVictim.getHealth() <= 0f) {
+            return true;
+        }
+        return false;
+    }
+
     public static void deathProcess(LivingEntity livingVictim, DamageSource source) {
+        var state = IZenithEntityExtension.of(livingVictim);
+        if (!ConfigUtil.forceRemoval() || state.zenith$inRemoval() || state.zenith$isAllReturn()
+            || !(livingVictim.level() instanceof ServerLevel level)) {
+            return;
+        }
+
+        state.zenith$setInRemoval(true);
+        try {
+            if (!(livingVictim instanceof Player)
+                && !RemovedEntitiesData.record(level, state.zenith$rawId())) {
+                return;
+            }
+
+            try {
+                finishDeath(livingVictim, source);
+            } finally {
+                finishRemoval(livingVictim);
+            }
+        } finally {
+            state.zenith$setInRemoval(false);
+        }
+    }
+
+    private static void finishRemoval(LivingEntity victim) {
+        if (victim instanceof Player) {
+            EntityUtil.remove(victim);
+            return;
+        }
+        try {
+            ZenithNetworkHandler.syncForcedRemoval(victim);
+        } finally {
+            try {
+                try {
+                    var server = (ServerLevelAccessor) victim.level();
+                    var manager = (PersistentEntitySectionManagerAccessor) server.zenith$getEntityManager();
+                    ServerEvents.registrations.begin(victim, IZenithEntityExtension.of(victim).zenith$rawId(),
+                        server.zenith$getEntityTickList(), manager.zenith$getVisibleEntityStorage(), manager.zenith$getSectionStorage()
+                    );
+                } finally {
+                    EntityUtil.remove(victim);
+                }
+            } finally {
+                IZenithEntityExtension.of(victim).zenith$setAllReturn(true);
+            }
+        }
+    }
+
+    private static void finishDeath(LivingEntity livingVictim, DamageSource source) {
         if (livingVictim.level() instanceof ServerLevel serverLevel) {
             if (!(livingVictim instanceof ServerPlayer sp) || !sp.isSpectator()) {
-                ((LivingEntityAccessor) livingVictim).callDropAllDeathLoot(serverLevel, source);
+                ForcedLoot.drop(livingVictim, source);
             }
         }
 
@@ -322,10 +382,12 @@ public class DamageHandler {
             );
         }
 
-        EntityUtil.remove(livingVictim);
     }
 
     public static void checkDeath(LivingEntity livingEntity, ServerLevel serverLevel, DamageSource source) {
+        if (IZenithEntityExtension.of(livingEntity).zenith$isAllReturn()) {
+            return;
+        }
         SynchedEntityData data = ((EntityAccessor) livingEntity).getRealEntityData();
         EntityDataAccessor<Float> healthId = LivingEntityAccessor.getHealthId();
 
@@ -333,18 +395,38 @@ public class DamageHandler {
             || AttachmentUtil.getHealth(livingEntity).value() <= 0f) && !livingEntity.isRemoved()) {
             if (!((LivingEntityAccessor) livingEntity).callCheckTotemDeathProtection(source)) {
                 livingEntity.die(source);
+                int time = Hooks.SPECIAL_TIME.apply(livingEntity).orElse(30);
+                if (time < 1000 && !ConfigUtil.forceRemoval()) {
+                    StaticCollections.taskList.add(
+                        new ServerTickTask(
+                            time + 1, () -> {
+                            if (livingEntity.isRemoved()) {
+                                return;
+                            }
+                            EntityUtil.commonRemove(livingEntity, Entity.RemovalReason.KILLED);
+                        }
+                        )
+                    );
+                }
                 ((LivingEntityAccessor) livingEntity).setDead(true);
             } else {
                 AttachmentUtil.setHealth(livingEntity, Math.min(20f, livingEntity.getMaxHealth()));
+                livingEntity.setHealth(20f);
             }
         }
     }
 
-    private static boolean healthMismatch(LivingEntity living) {
+    private static boolean stateMismatch(LivingEntity living) {
         ZenithHealthMark mark = AttachmentUtil.getHealth(living);
-        if (!mark.valid(living)) {
-            return false;
+        if (mark.valid(living)) {
+            if (Float.compare(living.getHealth(), Math.max(0f, mark.value())) != 0) {
+                return true;
+            }
+            float real = Math.max(0f, mark.value());
+            if (real <= 0f && (living.isAlive() || !living.isDeadOrDying())) {
+                return true;
+            }
         }
-        return Float.compare(living.getHealth(), mark.value()) != 0;
+        return false;
     }
 }

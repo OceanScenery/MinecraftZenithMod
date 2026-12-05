@@ -110,6 +110,10 @@ sourceSets {
     agent {
         java.setSrcDirs(['src/agent/java'])
     }
+    // TODO: 补齐 26.1.2 遗漏的 bootstrapHooks 源集，供 ZenithAgentCallback 打包 /zenith_bootstrap_hooks.jar
+    bootstrapHooks {
+        java.setSrcDirs(['src/bootstrapHooks/java'])
+    }
 }
 
 // Sets up a dependency configuration called 'localRuntime'.
@@ -209,10 +213,22 @@ tasks.register('agentJar', Jar) {
     }
 }
 
-// 把 zenith_agent.jar 放到资源根目录，ZenithAgentInstaller 运行时会以 /zenith_agent.jar 取出来
+// TODO: 补齐 bootstrapHooksJar 任务，打包 src/bootstrapHooks 产出 zenith_bootstrap_hooks.jar
+tasks.register('bootstrapHooksJar', Jar) {
+    archiveFileName = 'zenith_bootstrap_hooks.jar'
+    destinationDirectory = layout.buildDirectory.dir('agent')
+    from sourceSets.bootstrapHooks.output
+}
+
+// 把 zenith_agent.jar 和 zenith_bootstrap_hooks.jar 放到资源根目录，运行时以 /zenith_agent.jar、/zenith_bootstrap_hooks.jar 取出
+// TODO: 在 processResources 中补充打包 bootstrapHooksJar，修复运行时缺失 /zenith_bootstrap_hooks.jar 的问题
 tasks.named('processResources', ProcessResources).configure {
     dependsOn tasks.named('agentJar')
+    dependsOn tasks.named('bootstrapHooksJar')
     from(tasks.named('agentJar')) {
+        into '/'
+    }
+    from(tasks.named('bootstrapHooksJar')) {
         into '/'
     }
 }

@@ -1,6 +1,6 @@
 package com.oceanscenery.zenith.mod_class.entity;
 
-import com.oceanscenery.zenith.registry.ZenithEntityDataSerializer;
+import com.oceanscenery.zenith.registry.ZenithEntityDataSerializers;
 import com.oceanscenery.zenith.registry.ZenithItems;
 import com.oceanscenery.zenith.util.DamageHandler;
 import com.oceanscenery.zenith.util.PosUtil;
@@ -33,12 +33,12 @@ import java.util.UUID;
 
 public class ZenithProjectile extends Entity implements TraceableEntity {
     public static final EntityDataAccessor<Integer> PROGRESS = SynchedEntityData.defineId(ZenithProjectile.class, EntityDataSerializers.INT);
-    public static final EntityDataAccessor<Double> ANGLE = SynchedEntityData.defineId(ZenithProjectile.class, ZenithEntityDataSerializer.DOUBLE.get());
-    public static final EntityDataAccessor<Double> DISTANCE = SynchedEntityData.defineId(ZenithProjectile.class, ZenithEntityDataSerializer.DOUBLE.get());
+    public static final EntityDataAccessor<Double> ANGLE = SynchedEntityData.defineId(ZenithProjectile.class, ZenithEntityDataSerializers.DOUBLE.get());
+    public static final EntityDataAccessor<Double> DISTANCE = SynchedEntityData.defineId(ZenithProjectile.class, ZenithEntityDataSerializers.DOUBLE.get());
     public static final EntityDataAccessor<Integer> OWNER_ID = SynchedEntityData.defineId(ZenithProjectile.class, EntityDataSerializers.INT);
     public static final EntityDataAccessor<Integer> SWORD_TYPE = SynchedEntityData.defineId(ZenithProjectile.class, EntityDataSerializers.INT);
-    public static final EntityDataAccessor<PosUtil.Rotation> INI_ROT = SynchedEntityData.defineId(ZenithProjectile.class, ZenithEntityDataSerializer.ROTATION.get());
-    public static final EntityDataAccessor<Optional<UUID>> OWNER_UUID = SynchedEntityData.defineId(ZenithProjectile.class, ZenithEntityDataSerializer.OPTIONAL_UUID.get());
+    public static final EntityDataAccessor<PosUtil.Rotation> INI_ROT = SynchedEntityData.defineId(ZenithProjectile.class, ZenithEntityDataSerializers.ROTATION.get());
+    public static final EntityDataAccessor<Optional<UUID>> OWNER_UUID = SynchedEntityData.defineId(ZenithProjectile.class, ZenithEntityDataSerializers.OPTIONAL_UUID.get());
     public static final int STAGE_COUNT = 20;
     public static final int MAX_SWORD_TYPE_ID = 20;
     public ItemStack weapon = ZenithItems.ZENITH.toStack();
@@ -50,6 +50,7 @@ public class ZenithProjectile extends Entity implements TraceableEntity {
     private Vec3 last_pos = null;
     private boolean to_remove;
     private int local_progress = 0;
+    private DamageHandler.AttackFilter filter = null;
 
     public ZenithProjectile(EntityType<? extends ZenithProjectile> entityType, Level level) {
         super(entityType, level);
@@ -123,6 +124,17 @@ public class ZenithProjectile extends Entity implements TraceableEntity {
         this.setOwner(found);
     }
 
+    public void setFilter(DamageHandler.AttackFilter filter) {
+        this.filter = filter;
+    }
+
+    public DamageHandler.AttackFilter getFilter() {
+        if (this.filter == null) {
+            this.filter = DamageHandler.DEFAULT_FILTER;
+        }
+        return this.filter;
+    }
+
     @Override
     public void remove(RemovalReason reason) {
         if (reason.equals(RemovalReason.KILLED) && !this.to_remove) {
@@ -188,7 +200,7 @@ public class ZenithProjectile extends Entity implements TraceableEntity {
     }
 
     public int getLocalProgress() {
-        return this.local_progress;
+        return Math.max(this.local_progress, this.getProgress());
     }
 
     public float getDamage() {
@@ -242,19 +254,15 @@ public class ZenithProjectile extends Entity implements TraceableEntity {
     @Override
     public void tick() {
         super.tick();
-        if (this.getOwner() == null) {
-            this.discard();
-            return;
-        }
         Entity owner = this.getOwner();
         if (owner == null) {
-            if (!this.level().isClientSide()) {
+            if (!this.level().isClientSide() || this.tickCount > STAGE_COUNT) {
                 this.discard();
             }
             return;
         }
         int realId = owner.getId();
-        if (this.getOwnerID() != realId) {
+        if (!this.level().isClientSide() && this.getOwnerID() != realId) {
             this.setOwnerID(realId);
         }
         Vector3 pos = PosUtil.calPos(this.getDistance(), this.getProgress(), this.getAngle());
@@ -280,24 +288,22 @@ public class ZenithProjectile extends Entity implements TraceableEntity {
             AABB box = new AABB(realPos, last_pos).inflate(2);
             List<Entity> list = this.level().getEntitiesOfClass(Entity.class, box, this::canHit);
             for (Entity entity : list) {
-                DamageHandler.applyDamage(this, entity, weapon, 1);
+                DamageHandler.applyDamage(this, entity, weapon, 1,this.getFilter());
             }
         }
 
         last_pos = realPos;
 
-        this.setProgress(this.getProgress() + 1);
-        if (this.getProgress() > STAGE_COUNT) {
+        if (this.level().isClientSide()) {
+            this.local_progress = Math.max(this.local_progress + 1, this.getProgress());
+        } else {
+            this.setProgress(this.getProgress() + 1);
+        }
+        if (this.getLocalProgress() > STAGE_COUNT) {
             if (!this.to_remove) {
                 this.to_remove = true;
             }
             this.discard();
-        }
-        if (this.level().isClientSide()) {
-            if (this.local_progress == -1) {
-                this.local_progress = this.getProgress();
-            }
-            this.local_progress++;
         }
     }
 

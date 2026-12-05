@@ -11,8 +11,8 @@ import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jspecify.annotations.NonNull;
 
-public record ZenithSendPickedEntityInfPacket(int entityId,
-                                              boolean inList) implements CustomPacketPayload {
+public record ZenithSendPickedEntityInfPacket(
+    int entityId, boolean inList) implements CustomPacketPayload {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(TheZenithMod.MOD_ID, "zenith_select_entity_inf");
     public static final CustomPacketPayload.Type<ZenithSendPickedEntityInfPacket> TYPE = new CustomPacketPayload.Type<>(ID);
 

@@ -18,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class ItemEntityMixin {
     @Shadow
     public abstract ItemStack getItem();
-
     @Shadow
     private int pickupDelay;
     @Final

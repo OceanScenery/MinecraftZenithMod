@@ -12,7 +12,7 @@ public class ZenithKeyMappings {
         Identifier.fromNamespaceAndPath(TheZenithMod.MOD_ID, "main");
     public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(CATEGORY_ID);
 
-    public static final KeyMapping TOGGLE_ATTACK_BLACKLIST = new KeyMapping(
+    public static final KeyMapping TOGGLE_BLACKLIST = new KeyMapping(
         "key.the_zenith_sword.attack_blacklist",
         KeyConflictContext.IN_GAME,
         InputConstants.Type.KEYSYM,
