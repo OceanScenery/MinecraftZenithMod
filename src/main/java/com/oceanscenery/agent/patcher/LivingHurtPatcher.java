@@ -1,9 +1,8 @@
 package com.oceanscenery.agent.patcher;
 
 import com.oceanscenery.agent.ZenithTransformer;
+import com.oceanscenery.agent.util.MethodConst;
 import com.oceanscenery.zenith.TheZenithMod;
-import com.oceanscenery.agent.util.MethodData;
-import com.oceanscenery.agent.util.MethodData.ParamType;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
@@ -13,45 +12,7 @@ import java.util.List;
 import java.util.Set;
 
 public class LivingHurtPatcher {
-    private static final String LIVING_ENTITY = "net/minecraft/world/entity/LivingEntity";
-    private static final String DAMAGE_SOURCE = "net/minecraft/world/damagesource/DamageSource";
-    private static final String HURT_NAME = "hurt";
-    private static final String HURT_SRG_NAME = "m_6469_";
-    private static final String HURT_DESCRIPTOR = String.format(
-        "(L%s;F)Z", DAMAGE_SOURCE
-    );
-    private static final String ACTUALLY_HURT_NAME = "actuallyHurt";
-    private static final String ACTUALLY_HURT_SRG_NAME = "m_6475_";
-    private static final String ACTUALLY_HURT_DESCRIPTOR = String.format(
-        "(L%s;F)V", DAMAGE_SOURCE
-    );
-    private static final String MIXIN_EXTRAS_WRAPPED = "$mixinextras$wrapped$";
-    private static final boolean PATCH_LOG =
-        Boolean.getBoolean("zenith.debug.transformer.patch");
-    private static final String SET_HEALTH_NAME = "setHealth";
-    private static final String SET_HEALTH_SRG_NAME = "m_21153_";
-    private static final String SET_HEALTH_DESCRIPTOR = "(F)V";
-
-    private static final String HOOK_OWNER = "com/oceanscenery/zenith/hooks/Hooks";
-    private static final String HURT_HOOK_NAME = "beforeHurt";
-    private static final String HURT_HOOK_DESCRIPTOR = String.format(
-        "(L%s;FL%s;)F", DAMAGE_SOURCE, LIVING_ENTITY
-    );
-    private static final String ACTUALLY_HURT_HOOK_NAME = "beforeSetHealthInActHurt";
-    private static final String ACTUALLY_HURT_HOOK_DESCRIPTOR = String.format(
-        "(L%s;FL%s;)V", "java/lang/Object", "java/lang/Object"
-    );
-
-    private static final String HURT_CHECK_HOOK_NAME = "shouldHurt";
-    private static final String HURT_CHECK_HOOK_DESCRIPTOR = String.format(
-        "(L%s;L%s;)Z", DAMAGE_SOURCE, LIVING_ENTITY
-    );
-
-    private static final MethodData KNOCKBACK = MethodData.of(
-        LIVING_ENTITY, "knockback", "m_147240_",
-        ParamType.of(ParamType.DOUBLE, ParamType.DOUBLE, ParamType.DOUBLE, ParamType.VOID)
-    );
-
+    private static final boolean PATCH_LOG = Boolean.getBoolean("zenith.debug.transformer.patch");
     private final Set<String> targetNames;
 
     public LivingHurtPatcher(Set<String> targets) {
@@ -75,8 +36,7 @@ public class LivingHurtPatcher {
     }
 
     private boolean transformHurt(ClassNode classNode, MethodNode method) {
-        if (!HURT_DESCRIPTOR.equals(method.desc)
-            || (!HURT_NAME.equals(method.name) && !HURT_SRG_NAME.equals(method.name))) {
+        if (!MethodConst.MethodDatas.HURT.compareWith(method)) {
             return false;
         }
         if ((method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE | Opcodes.ACC_STATIC)) != 0) {
@@ -87,16 +47,14 @@ public class LivingHurtPatcher {
         if (ins == null) {
             return false;
         }
+        if (hasHurtHeadHook(method)) {
+            return false;
+        }
         InsnList patch = new InsnList();
 
         patch.add(new VarInsnNode(Opcodes.ALOAD, 1));
         patch.add(new VarInsnNode(Opcodes.ALOAD, 0));
-        patch.add(new MethodInsnNode(
-            Opcodes.INVOKESTATIC,
-            HOOK_OWNER,
-            HURT_CHECK_HOOK_NAME,
-            HURT_CHECK_HOOK_DESCRIPTOR
-        ));
+        patch.add(MethodConst.MethodDatas.SHOULD_HURT.toStatic());
         LabelNode continueNode = new LabelNode();
         patch.add(new JumpInsnNode(Opcodes.IFNE, continueNode));
         patch.add(new InsnNode(Opcodes.ICONST_0));
@@ -107,14 +65,7 @@ public class LivingHurtPatcher {
         patch.add(new VarInsnNode(Opcodes.ALOAD, 1));
         patch.add(new VarInsnNode(Opcodes.FLOAD, 2));
         patch.add(new VarInsnNode(Opcodes.ALOAD, 0));
-        patch.add(
-            new MethodInsnNode(
-                Opcodes.INVOKESTATIC,
-                HOOK_OWNER,
-                HURT_HOOK_NAME,
-                HURT_HOOK_DESCRIPTOR
-            )
-        );
+        patch.add(MethodConst.MethodDatas.BEFORE_HURT.toStatic());
         patch.add(new VarInsnNode(Opcodes.FSTORE, 2));
 
         method.instructions.insertBefore(ins, patch);
@@ -143,7 +94,7 @@ public class LivingHurtPatcher {
     }
 
     private boolean transformActuallyHurt(MethodNode method) {
-        if (!isActuallyHurtMethod(method)) {
+        if (!MethodConst.MethodDatas.ACTUALLY_HURT.compareWith(method)) {
             return false;
         }
 
@@ -155,7 +106,7 @@ public class LivingHurtPatcher {
         for (AbstractInsnNode ins : method.instructions) {
             if (ins instanceof MethodInsnNode mins) {
                 if (ins.getOpcode() == Opcodes.INVOKESPECIAL || ins.getOpcode() == Opcodes.INVOKEVIRTUAL) {
-                    if ((SET_HEALTH_NAME.equals(mins.name) || SET_HEALTH_SRG_NAME.equals(mins.name)) && SET_HEALTH_DESCRIPTOR.equals(mins.desc)) {
+                    if (MethodConst.MethodDatas.SET_HEALTH.compareWith(mins) && !hasSetHealthHook(mins)) {
                         callSetHealthList.add(mins);
                     }
                 }
@@ -169,13 +120,7 @@ public class LivingHurtPatcher {
             InsnList patch = new InsnList();
             patch.add(new InsnNode(Opcodes.DUP2));
             patch.add(new VarInsnNode(Opcodes.ALOAD, 0));
-            patch.add(new MethodInsnNode(
-                Opcodes.INVOKESTATIC,
-                HOOK_OWNER,
-                ACTUALLY_HURT_HOOK_NAME,
-                ACTUALLY_HURT_HOOK_DESCRIPTOR,
-                false
-            ));
+            patch.add(MethodConst.MethodDatas.BEFORE_SET_HEALTH_IN_ACT_HURT.toStatic());
             method.instructions.insertBefore(mins, patch);
         }
         if (PATCH_LOG) {
@@ -188,13 +133,31 @@ public class LivingHurtPatcher {
         return true;
     }
 
-    static boolean isActuallyHurtMethod(MethodNode method) {
-        if (!ACTUALLY_HURT_DESCRIPTOR.equals(method.desc)) {
-            return false;
+    private static boolean hasHurtHeadHook(MethodNode method) {
+        AbstractInsnNode node = method.instructions.getFirst();
+        for (int seen = 0; seen < 4 && node != null; node = node.getNext()) {
+            if (node.getOpcode() < 0) {
+                continue;
+            }
+            seen++;
+            if (node instanceof MethodInsnNode call
+                && call.getOpcode() == Opcodes.INVOKESTATIC
+                && MethodConst.ClassName.HOOKS.equals(call.owner)
+                && MethodConst.MethodDatas.SHOULD_HURT.compareWith(call)) {
+                return true;
+            }
         }
-        return ACTUALLY_HURT_NAME.equals(method.name)
-            || ACTUALLY_HURT_SRG_NAME.equals(method.name)
-            || method.name.startsWith(ACTUALLY_HURT_NAME + MIXIN_EXTRAS_WRAPPED)
-            || method.name.startsWith(ACTUALLY_HURT_SRG_NAME + MIXIN_EXTRAS_WRAPPED);
+        return false;
+    }
+
+    private static boolean hasSetHealthHook(AbstractInsnNode node) {
+        AbstractInsnNode prev = node.getPrevious();
+        while (prev != null && prev.getOpcode() < 0) {
+            prev = prev.getPrevious();
+        }
+        return prev instanceof MethodInsnNode call
+            && call.getOpcode() == Opcodes.INVOKESTATIC
+            && MethodConst.ClassName.HOOKS.equals(call.owner)
+            && MethodConst.MethodDatas.BEFORE_SET_HEALTH_IN_ACT_HURT.compareWith(call);
     }
 }

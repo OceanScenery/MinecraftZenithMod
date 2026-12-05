@@ -48,7 +48,8 @@ final class EntityAddedToWorldScanner {
                 return;
             }
             for (MethodNode method : node.methods) {
-                if (!"onAddedToWorld".equals(method.name) || !"()V".equals(method.desc)) {
+                if ((!"onAddedToLevel".equals(method.name) && !"onAddedToWorld".equals(method.name))
+                    || !"()V".equals(method.desc)) {
                     continue;
                 }
                 Frame<SourceValue>[] frames = new Analyzer<>(new SourceInterpreter()).analyze(name, method);

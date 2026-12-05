@@ -15,7 +15,7 @@ import java.util.*;
 public final class ClassInfo {
     private static final String REMOVAL_REASON_FIELD = "removalReason";
     private static final String REMOVAL_REASON_FIELD_SRG = "f_146795_";
-    private static final String REMOVAL_REASON_DESC = "L" + MethodConst.REMOVAL_REASON + ";";
+    private static final String REMOVAL_REASON_DESC = "L" + MethodConst.ClassName.REMOVAL_REASON + ";";
 
     //一条调用 包含调用的类名，方法名，描述符，操作码
     record CallSite(String owner, String name, String desc, int opcode) {
@@ -112,18 +112,18 @@ public final class ClassInfo {
 
     //是否为移除实体的方法
     private static boolean isRemovalCall(MethodInsnNode node) {
-        return MethodConst.SET_REMOVED.compareWith(node)
-            || MethodConst.REMOVE.compareWith(node)
-            || MethodConst.KILL.compareWith(node)
-            || MethodConst.DISCARD.compareWith(node);
+        return MethodConst.MethodDatas.SET_REMOVED.compareWith(node)
+            || MethodConst.MethodDatas.REMOVE.compareWith(node)
+            || MethodConst.MethodDatas.KILL.compareWith(node)
+            || MethodConst.MethodDatas.DISCARD.compareWith(node);
     }
 
     //是否为移除实体的handle
     private static boolean isRemovalCall(Handle handle) {
-        return MethodConst.SET_REMOVED.compareWith(handle)
-            || MethodConst.REMOVE.compareWith(handle)
-            || MethodConst.KILL.compareWith(handle)
-            || MethodConst.DISCARD.compareWith(handle);
+        return MethodConst.MethodDatas.SET_REMOVED.compareWith(handle)
+            || MethodConst.MethodDatas.REMOVE.compareWith(handle)
+            || MethodConst.MethodDatas.KILL.compareWith(handle)
+            || MethodConst.MethodDatas.DISCARD.compareWith(handle);
     }
 
     //是否直接写入移除原因

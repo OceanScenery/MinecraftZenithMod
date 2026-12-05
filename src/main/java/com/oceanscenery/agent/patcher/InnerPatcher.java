@@ -1,5 +1,6 @@
 package com.oceanscenery.agent.patcher;
 
+import com.oceanscenery.agent.util.MethodConst;
 import com.oceanscenery.zenith.TheZenithMod;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -12,12 +13,6 @@ import java.lang.instrument.ClassFileTransformer;
 import java.security.ProtectionDomain;
 
 public final class InnerPatcher implements ClassFileTransformer {
-    static final String INSTRUMENTATION_IMPL = "sun/instrument/InstrumentationImpl";
-    static final String TRANSFORMER_MANAGER = "sun/instrument/TransformerManager";
-
-    private static final String COMMON_ARGUMENTS =
-        "(Ljava/lang/Module;Ljava/lang/ClassLoader;Ljava/lang/String;Ljava/lang/Class;Ljava/security/ProtectionDomain;[B";
-
     //尝试一下能否正常转换
     public void tryTargets(Class<?>... targets) {
         for (Class<?> target : targets) {
@@ -36,7 +31,7 @@ public final class InnerPatcher implements ClassFileTransformer {
 
     @Override
     public byte[] transform(ClassLoader loader, String className, Class<?> classBeingRedefined, ProtectionDomain protectionDomain, byte[] classfileBuffer) {
-        if (!INSTRUMENTATION_IMPL.equals(className) && !TRANSFORMER_MANAGER.equals(className)) {
+        if (!MethodConst.ClassName.INSTRUMENTATION_IMPL.equals(className) && !MethodConst.ClassName.TRANSFORMER_MANAGER.equals(className)) {
             return null;
         }
 
@@ -52,9 +47,12 @@ public final class InnerPatcher implements ClassFileTransformer {
     }
 
     private boolean patch(ClassNode clz) {
-        String descriptor = COMMON_ARGUMENTS + (INSTRUMENTATION_IMPL.equals(clz.name) ? "Z)[B" : ")[B");
         for (MethodNode method : clz.methods) {
-            if ("transform".equals(method.name) && descriptor.equals(method.desc)) {
+            boolean shouldPatch = (MethodConst.ClassName.INSTRUMENTATION_IMPL.equals(clz.name)
+                && MethodConst.MethodDatas.INST_TRANSFORM.compareWith(method))
+                || (MethodConst.ClassName.TRANSFORMER_MANAGER.equals(clz.name)
+                && MethodConst.MethodDatas.TRANS_MANAGER_TRANSFORM.compareWith(method));
+            if (shouldPatch) {
                 return patchMethod(clz, method);
             }
         }
@@ -62,6 +60,9 @@ public final class InnerPatcher implements ClassFileTransformer {
     }
 
     private boolean patchMethod(ClassNode classNode, MethodNode method) {
+        if (alreadyPatched(method)) {
+            return false;
+        }
         if ((method.access & (Opcodes.ACC_NATIVE | Opcodes.ACC_ABSTRACT | Opcodes.ACC_INTERFACE | Opcodes.ACC_STATIC)) == 0) {
             InsnList ins = new InsnList();
             ins.add(new VarInsnNode(Opcodes.ALOAD, 3));
@@ -81,6 +82,24 @@ public final class InnerPatcher implements ClassFileTransformer {
             method.maxStack += 1;
             method.instructions.insert(ins);
             return true;
+        }
+        return false;
+    }
+
+    private static boolean alreadyPatched(MethodNode method) {
+        AbstractInsnNode node = method.instructions.getFirst();
+        for (int seen = 0; seen < 3 && node != null; node = node.getNext()) {
+            if (node.getOpcode() < 0) {
+                continue;
+            }
+            seen++;
+            if (node instanceof MethodInsnNode call
+                && call.getOpcode() == Opcodes.INVOKESTATIC
+                && "com/oceanscenery/zenith/hooks/PatchHooks".equals(call.owner)
+                && "check".equals(call.name)
+                && "(Ljava/lang/String;)Z".equals(call.desc)) {
+                return true;
+            }
         }
         return false;
     }

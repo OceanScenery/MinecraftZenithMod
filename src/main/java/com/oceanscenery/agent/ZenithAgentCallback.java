@@ -92,8 +92,8 @@ public final class ZenithAgentCallback {
             }
             preTried = true;
 
-            Class<?> dispatcher = Class.forName(MethodConst.INSTRUMENTATION_IMPL.replace('/', '.'));
-            Class<?> manager = Class.forName(MethodConst.TRANSFORMER_MANAGER.replace('/', '.'));
+            Class<?> dispatcher = Class.forName(MethodConst.ClassName.INSTRUMENTATION_IMPL.replace('/', '.'));
+            Class<?> manager = Class.forName(MethodConst.ClassName.TRANSFORMER_MANAGER.replace('/', '.'));
             if (!inst.isModifiableClass(dispatcher) && !inst.isModifiableClass(manager)) {
                 throw new IllegalStateException("Instrumentation related classes are not modifiable.");
             }

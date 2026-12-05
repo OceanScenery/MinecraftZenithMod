@@ -1,6 +1,10 @@
 package com.oceanscenery.agent;
 
-import com.oceanscenery.agent.patcher.*;
+import com.oceanscenery.agent.patcher.LivingDeathPatcher;
+import com.oceanscenery.agent.patcher.LivingHealthPatcher;
+import com.oceanscenery.agent.patcher.LivingHurtPatcher;
+import com.oceanscenery.agent.patcher.LivingTotalPatcher;
+import com.oceanscenery.agent.patcher.LivingLootPatcher;
 import com.oceanscenery.agent.util.MethodData;
 import com.oceanscenery.agent.util.MethodData.ParamType;
 import net.neoforged.fml.ModList;

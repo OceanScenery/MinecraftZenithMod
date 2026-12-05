@@ -23,56 +23,42 @@ public final class LivingDeathPatcher {
     private static final int MAX_CLOSURE_METHODS = 192;
     private static final boolean PATCH_LOG = Boolean.getBoolean("zenith.debug.death.patch");
 
-    private static final String DEATH_TIME_NAME = "deathTime";
-    private static final String DEATH_TIME_SRG_NAME = "f_20919_";
-
-    //顺序为tickDeath父类,remove,setRemoved,kill,zenith$discard,五个tickDeath的可达分析目标
+    //顺序为tickDeath父类,remove,setRemoved,kill,discard,五个tickDeath的可达分析目标
     private static final MethodData[] TICK_DEATH_GOALS = {
-        MethodConst.TICK_DEATH,
-        MethodConst.REMOVE,
-        MethodConst.SET_REMOVED,
-        MethodConst.KILL,
-        MethodConst.DISCARD
+        MethodConst.MethodDatas.TICK_DEATH,
+        MethodConst.MethodDatas.REMOVE,
+        MethodConst.MethodDatas.SET_REMOVED,
+        MethodConst.MethodDatas.KILL,
+        MethodConst.MethodDatas.DISCARD
     };
 
-    //顺序为die父类,dropAllDeathLoot,remove,setRemoved,die的可达目标
+    //顺序为die父类,dropAllDeathLoot,remove,setRemoved,kill,discard,六个die的可达目标
     private static final MethodData[] DIE_GOALS = {
-        MethodConst.DIE,
-        MethodConst.DROP_LOOT,
-        MethodConst.REMOVE,
-        MethodConst.SET_REMOVED,
-        MethodConst.KILL,
-        MethodConst.DISCARD
+        MethodConst.MethodDatas.DIE,
+        MethodConst.MethodDatas.DROP_ALL_DEATH_LOOT,
+        MethodConst.MethodDatas.REMOVE,
+        MethodConst.MethodDatas.SET_REMOVED,
+        MethodConst.MethodDatas.KILL,
+        MethodConst.MethodDatas.DISCARD
     };
 
     private static final MethodData[] TERMINALS = {
-        MethodConst.REMOVE, MethodConst.SET_REMOVED, MethodConst.KILL, MethodConst.DISCARD,
-        MethodConst.DROP_LOOT
+        MethodConst.MethodDatas.REMOVE, MethodConst.MethodDatas.SET_REMOVED, MethodConst.MethodDatas.KILL, MethodConst.MethodDatas.DISCARD,
+        MethodConst.MethodDatas.DROP_ALL_DEATH_LOOT
     };
-
-    private static final String HOOK_OWNER = "com/oceanscenery/zenith/hooks/Hooks";
-    private static final String INT_BRANCH = "jumpBranch";
-    private static final String INT2_BRANCH = "compareBranch";
-    private static final String REF_BRANCH = "nullBranch";
-    private static final String REF2_BRANCH = "refCompareBranch";
-    private static final String SWITCH_BRANCH = "switchBranch";
-    private static final String DEATH_TIME_HOOK = "deathTimeModify";
-    private static final String TICK_DEATH_HOOK = "onTickDeath";
-
-    private static final String D_INT_BRANCH = "(ILjava/lang/Object;II)I";
-    private static final String D_INT2_BRANCH = "(IILjava/lang/Object;II)I";
-    private static final String D_REF_BRANCH = "(Ljava/lang/Object;Ljava/lang/Object;II)I";
-    private static final String D_REF2_BRANCH = "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;II)I";
-    private static final String D_DEATH_TIME = "(ILjava/lang/Object;)I";
-    private static final String D_DEATH_CLOCK = "(Ljava/lang/Object;)V";
 
     //死亡动画时间
     private static final int DEATH_ANIMATION_TICKS = 20;
 
     //Hooks的方法集合，用于判定一个方法是否已经插入了Hook方法
     private static final Set<String> CUS_HOOKS = Set.of(
-        INT_BRANCH, INT2_BRANCH, REF_BRANCH, REF2_BRANCH, SWITCH_BRANCH,
-        DEATH_TIME_HOOK, TICK_DEATH_HOOK
+        MethodConst.MethodDatas.JUMP_BRANCH.name(),
+        MethodConst.MethodDatas.COMPARE_BRANCH.name(),
+        MethodConst.MethodDatas.NULL_BRANCH.name(),
+        MethodConst.MethodDatas.REF_COMPARE_BRANCH.name(),
+        MethodConst.MethodDatas.SWITCH_BRANCH.name(),
+        MethodConst.MethodDatas.DEATH_TIME_MODIFY.name(),
+        MethodConst.MethodDatas.ON_TICK_DEATH.name()
     );
 
     //和0比较的指令
@@ -89,8 +75,8 @@ public final class LivingDeathPatcher {
     //两个引用进行比较的指令
     private static final Set<Integer> REF2 = Set.of(Opcodes.IF_ACMPEQ, Opcodes.IF_ACMPNE);
 
-    //tickDeath有5个目标，对应数组编号0-4，从5开始为非直接目标
-    private static final int INDIRECT_TIER = 5;
+    //直接目标编号从0开始，大于所有直接目标数组长度的编号用于非直接目标
+    private static final int INDIRECT_TIER = Math.max(TICK_DEATH_GOALS.length, DIE_GOALS.length);
 
     //没有找到收尾目标的信息，包含类名，方法和这个方法的描述符
     private static final Set<String> WARNED_NO_GOAL = ConcurrentHashMap.newKeySet();
@@ -185,8 +171,6 @@ public final class LivingDeathPatcher {
             //分别判断是否为死亡类的方法本体
             boolean rootTickDeath = isTickDeath(method);
             boolean rootDie = isDie(method);
-            //判断是否为死亡方法所调用的方法
-            boolean deathMethod = methodContexts != null;
 
             //先去处理deathTime的写入
             boolean local = beforeModifyDeathTime(method);
@@ -277,9 +261,10 @@ public final class LivingDeathPatcher {
 
     /**
      * 用于从一个类中找到所有由死亡方法开始调用的方法，并记录上下文
+     *
      * @param classNode 类
-     * @param methods 类的方法映射(method key->method),当遍历涉及某个方法时,需要从方法名获取方法,然后分析,递归进行得到方法的方法调用
-     * @param contexts 初始为die和tickDeath,函数执行完后会包含所有死亡方法涉及到的方法(仅限类的内部)
+     * @param methods   类的方法映射(method key->method),当遍历涉及某个方法时,需要从方法名获取方法,然后分析,递归进行得到方法的方法调用
+     * @param contexts  初始为die和tickDeath,函数执行完后会包含所有死亡方法涉及到的方法(仅限类的内部)
      */
     private static void discoverDeathClosure(ClassNode classNode
         , Map<MethodKey, MethodNode> methods, Map<MethodKey, Set<DeathContext>> contexts) {
@@ -374,6 +359,7 @@ public final class LivingDeathPatcher {
 
     /**
      * 获取某个方法对应的key（同时稍微判断这个方法是否为helper方法）
+     *
      * @param classNode 类的对象
      * @param methods 类的所有方法
      * @param owner 此方法的所属类
@@ -386,8 +372,14 @@ public final class LivingDeathPatcher {
         if (!classNode.name.equals(owner)
             || "<init>".equals(name)
             || "<clinit>".equals(name)
-            || isTerminalName(name)) {
+            || isTerminal(name, desc)) {
             //如果不是本类方法，或是初始化方法，或是移除类的方法，都不属于第三方的helper
+            return null;
+        }
+        if(MethodConst.MethodDatas.TICK_DEATH.nameEquals(name) && MethodConst.MethodDatas.TICK_DEATH.desc().equals(desc)){
+            return null;
+        }
+        if(MethodConst.MethodDatas.DIE.nameEquals(name) && MethodConst.MethodDatas.DIE.desc().equals(desc)){
             return null;
         }
         MethodKey key = new MethodKey(name, desc);
@@ -402,6 +394,7 @@ public final class LivingDeathPatcher {
 
     /**
      * 获取一个类中 所有方法->所有可能会调用它的方法的集合 的映射
+     *
      * @param classNode 要分析的类
      * @return 映射表
      */
@@ -474,9 +467,9 @@ public final class LivingDeathPatcher {
     }
 
     //收尾目标（除了die和tickDeath本身）
-    private static boolean isTerminalName(String name) {
+    private static boolean isTerminal(String name, String desc) {
         for (MethodData data : TERMINALS) {
-            if (data.nameEquals(name)) {
+            if (data.nameEquals(name) && Objects.equals(data.desc(), desc)) {
                 return true;
             }
         }
@@ -526,8 +519,7 @@ public final class LivingDeathPatcher {
             InsnList patch = new InsnList();
             patch.add(new InsnNode(Opcodes.DUP2));
             patch.add(new InsnNode(Opcodes.POP));
-            patch.add(new MethodInsnNode(
-                Opcodes.INVOKESTATIC, HOOK_OWNER, DEATH_TIME_HOOK, D_DEATH_TIME, false));
+            patch.add(MethodConst.MethodDatas.DEATH_TIME_MODIFY.toStatic());
             method.instructions.insertBefore(node, patch);
             changed = true;
         }
@@ -538,15 +530,20 @@ public final class LivingDeathPatcher {
         return node.getOpcode() == Opcodes.PUTFIELD
             && node instanceof FieldInsnNode field
             && "I".equals(field.desc)
-            && (DEATH_TIME_NAME.equals(field.name) || DEATH_TIME_SRG_NAME.equals(field.name));
+            && (MethodConst.FieldName.DEATH_TIME_NAME.equals(field.name)
+            || MethodConst.FieldName.DEATH_TIME_SRG_NAME.equals(field.name));
     }
 
     private static boolean injectDeathClock(MethodNode method) {
         AbstractInsnNode node = method.instructions.getFirst();
-        for (int i = 0; i < 3 && node != null; i++, node = node.getNext()) {
+        for (int seen = 0; seen < 3 && node != null; node = node.getNext()) {
+            if (node.getOpcode() < 0) {
+                continue;
+            }
+            seen++;
             if (node instanceof MethodInsnNode call
-                && HOOK_OWNER.equals(call.owner)
-                && TICK_DEATH_HOOK.equals(call.name)) {
+                && MethodConst.ClassName.HOOKS.equals(call.owner)
+                && MethodConst.MethodDatas.ON_TICK_DEATH.compareWith(call)) {
                 return false;
             }
         }
@@ -557,18 +554,18 @@ public final class LivingDeathPatcher {
         }
         InsnList patch = new InsnList();
         patch.add(new VarInsnNode(Opcodes.ALOAD, 0));
-        patch.add(new MethodInsnNode(
-            Opcodes.INVOKESTATIC, HOOK_OWNER, TICK_DEATH_HOOK, D_DEATH_CLOCK, false));
+        patch.add(MethodConst.MethodDatas.ON_TICK_DEATH.toStatic());
         method.instructions.insertBefore(first, patch);
         return true;
     }
 
     /**
      * 负责将控制流的路径导向目标方法调用
-     * @param owner 类名
-     * @param method 方法
-     * @param match 方法调用的匹配项（即目标）
-     * @param primaryGate 一般为0，默认方法允许在多少tick后强制导向目标tick
+     *
+     * @param owner        类名
+     * @param method       方法
+     * @param match        方法调用的匹配项（即目标）
+     * @param primaryGate  一般为0，默认方法允许在多少tick后强制导向目标tick
      * @param fallbackGate 一般为20，控制最终的结尾方法在多少tick后强制执行
      * @return 是否正常修改了方法
      */
@@ -641,7 +638,7 @@ public final class LivingDeathPatcher {
     }
 
     private static Set<AbstractInsnNode> predecessorsOf(Set<AbstractInsnNode> goals,
-            Map<AbstractInsnNode, List<AbstractInsnNode>> predecessors) {
+                                                        Map<AbstractInsnNode, List<AbstractInsnNode>> predecessors) {
         Set<AbstractInsnNode> canReach = newIdentitySet();
         //把所有终点推入队列
         Deque<AbstractInsnNode> queue = new ArrayDeque<>(goals);
@@ -660,6 +657,7 @@ public final class LivingDeathPatcher {
 
     /**
      * 用于判定一个操作是否为常见的需要前提的指令
+     *
      * @param node 指令语句
      * @return 如果需要前提,则返回true
      */
@@ -703,6 +701,10 @@ public final class LivingDeathPatcher {
             for (AbstractInsnNode node : insns) {
                 if (node instanceof MethodInsnNode call
                     && data.compareWith(call)) {
+                    //所有收尾目标均为实例方法,排除同名静态方法
+                    if (call.getOpcode() == Opcodes.INVOKESTATIC) {
+                        continue;
+                    }
                     if (tier == 0 && call.getOpcode() != Opcodes.INVOKESPECIAL) {
                         //不是父类方法且同名，是自递归或者helper，不视为目标
                         continue;
@@ -719,15 +721,15 @@ public final class LivingDeathPatcher {
 
     /**
      * 用于将分支语句导向可以到达目标的语句
-     * @param method 方法
-     * @param branch 分支语句
-     * @param chosen 目标分支（可以到达目标的第一个分支）
+     *
+     * @param method       方法
+     * @param branch       分支语句
+     * @param chosen       目标分支（可以到达目标的第一个分支）
      * @param minDeathTime 强制导向的最小deathTime
      * @return 是否修改了方法
      */
     private static boolean instrument(MethodNode method, AbstractInsnNode branch, AbstractInsnNode chosen, int minDeathTime) {
-        String hook;
-        String descriptor;
+        MethodData hook;
         int forced;
 
         if (branch instanceof JumpInsnNode jump) {
@@ -738,17 +740,13 @@ public final class LivingDeathPatcher {
 
             if (INT1.contains(opcode)) {
                 //只有一个操作数的语句，选择对应的辅助方法，其它分支同理
-                hook = INT_BRANCH;
-                descriptor = D_INT_BRANCH;
+                hook = MethodConst.MethodDatas.JUMP_BRANCH;
             } else if (INT2.contains(opcode)) {
-                hook = INT2_BRANCH;
-                descriptor = D_INT2_BRANCH;
+                hook = MethodConst.MethodDatas.COMPARE_BRANCH;
             } else if (REF1.contains(opcode)) {
-                hook = REF_BRANCH;
-                descriptor = D_REF_BRANCH;
+                hook = MethodConst.MethodDatas.NULL_BRANCH;
             } else if (REF2.contains(opcode)) {
-                hook = REF2_BRANCH;
-                descriptor = D_REF2_BRANCH;
+                hook = MethodConst.MethodDatas.REF_COMPARE_BRANCH;
             } else {
                 return false;
             }
@@ -762,12 +760,10 @@ public final class LivingDeathPatcher {
             //这个变量是用于强制跳转的参数
             forced = taken ? forcedTaken(normalized) : forcedNotTaken(normalized);
         } else if (branch instanceof TableSwitchInsnNode sw) {
-            hook = SWITCH_BRANCH;
-            descriptor = D_INT_BRANCH;
+            hook = MethodConst.MethodDatas.SWITCH_BRANCH;
             forced = forcedKeyForTable(sw, chosen);
         } else if (branch instanceof LookupSwitchInsnNode sw) {
-            hook = SWITCH_BRANCH;
-            descriptor = D_INT_BRANCH;
+            hook = MethodConst.MethodDatas.SWITCH_BRANCH;
             forced = forcedKeyForLookup(sw, chosen);
         } else {
             return false;
@@ -777,14 +773,15 @@ public final class LivingDeathPatcher {
         patch.add(new VarInsnNode(Opcodes.ALOAD, 0));//加载局部变量（? extends LivingEntity）
         patch.add(new LdcInsnNode(forced));//加载常数forced
         patch.add(new LdcInsnNode(minDeathTime));//加载常数：最小生效的deathTime
-        patch.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK_OWNER, hook, descriptor, false));//插入方法调用
+        patch.add(hook.toStatic());
         method.instructions.insertBefore(branch, patch);//插入
         return true;
     }
 
     /**
      * 选取一个分支语句的所有可能的下一条语句（指令）
-     * @param insns 整个方法的所有语句
+     *
+     * @param insns  整个方法的所有语句
      * @param branch 分支语句
      * @return 后继指令构成的列表
      */
@@ -906,12 +903,13 @@ public final class LivingDeathPatcher {
 
     /**
      * 如果分支前面的语句是辅助方法调用，那么说明这个分支处被注入过，此时停止进一步处理
+     *
      * @param node 一个分支节点
      */
     private static boolean alreadyHooked(AbstractInsnNode node) {
         AbstractInsnNode previous = node.getPrevious();
         return previous instanceof MethodInsnNode call
-            && HOOK_OWNER.equals(call.owner)
+            && MethodConst.ClassName.HOOKS.equals(call.owner)
             && CUS_HOOKS.contains(call.name);
     }
 
@@ -920,12 +918,12 @@ public final class LivingDeathPatcher {
     }
 
     private static boolean isTickDeath(MethodNode method) {
-        return MethodConst.TICK_DEATH.compareWith(method)
+        return MethodConst.MethodDatas.TICK_DEATH.compareWith(method)
             && (method.access & Opcodes.ACC_STATIC) == 0;
     }
 
     private static boolean isDie(MethodNode method) {
-        return MethodConst.DIE.compareWith(method)
+        return MethodConst.MethodDatas.DIE.compareWith(method)
             && (method.access & Opcodes.ACC_STATIC) == 0;
     }
 
