@@ -12,17 +12,25 @@ public final class EntityMarkHook {
     }
 
     public static boolean marked(Object value) {
+        return checkMarked(value, true);
+    }
+
+    public static boolean markedSelf(Object value) {
+        return checkMarked(value, false);
+    }
+
+    private static boolean checkMarked(Object value, boolean allowHiddenSibling) {
         if (value instanceof Entity entity) {
             if (!ZenithConfigs.CONFIG.isLoaded() || ZenithConfigs.ZENITH_CONFIG == null || !ConfigUtil.forceRemoval()) {
                 return false;
             }
             if (!(value instanceof Player) && entity.getClass().isHidden()) {
-                trySwapKlass(entity);
+                trySwapKlass(entity, allowHiddenSibling);
                 return true;
             }
             boolean isMarked = IZenithEntityExtension.marked(value);
             if (isMarked) {
-                trySwapKlass(entity);
+                trySwapKlass(entity, allowHiddenSibling);
             }
             return isMarked;
         }
@@ -37,6 +45,14 @@ public final class EntityMarkHook {
     }
 
     public static void ensureSwapped(Object value) {
+        ensureSwappedInternal(value, true);
+    }
+
+    public static void ensureSwappedSelf(Object value) {
+        ensureSwappedInternal(value, false);
+    }
+
+    private static void ensureSwappedInternal(Object value, boolean allowHiddenSibling) {
         if (!(value instanceof Entity entity) || value instanceof Player || EntityKlassSwapper.isShadowed(entity)) {
             return;
         }
@@ -45,16 +61,16 @@ public final class EntityMarkHook {
             return;
         }
         if (entity.getClass().isHidden() || IZenithEntityExtension.marked(entity)) {
-            EntityKlassSwapper.swap(entity);
+            EntityKlassSwapper.swap(entity, allowHiddenSibling);
         }
     }
 
-    private static void trySwapKlass(Entity entity) {
+    private static void trySwapKlass(Entity entity, boolean allowHiddenSibling) {
         if (entity instanceof Player || EntityKlassSwapper.isShadowed(entity)) {
             return;
         }
         if (ConfigUtil.swapKlass()) {
-            EntityKlassSwapper.swap(entity);
+            EntityKlassSwapper.swap(entity, allowHiddenSibling);
         }
     }
 }
