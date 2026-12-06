@@ -2,8 +2,8 @@ package com.oceanscenery.zenith.util.entity;
 
 import com.oceanscenery.zenith.TheZenithMod;
 import com.oceanscenery.zenith.util.JavaUtil;
+import com.oceanscenery.zenith.util.UnsafeUtil;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforgespi.language.IModFileInfo;
@@ -20,10 +20,12 @@ import java.io.InputStream;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodHandles.Lookup;
 import java.lang.invoke.MethodHandles.Lookup.ClassOption;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -53,6 +55,16 @@ public final class EntityKlassSwapper {
 
     @SuppressWarnings("UnusedReturnValue")
     public static boolean swap(Entity entity) {
+        return swap(entity, true);
+    }
+
+    @SuppressWarnings("UnusedReturnValue")
+    public static boolean swapInheritableOnly(Entity entity) {
+        return swap(entity, false);
+    }
+
+    @SuppressWarnings("UnusedReturnValue")
+    public static boolean swap(Entity entity, boolean allowHiddenSibling) {
         if (entity == null || entity instanceof Player) {
             return false;
         }
@@ -63,6 +75,13 @@ public final class EntityKlassSwapper {
         Class<?> current = entity.getClass();
         if (TWINS.containsKey(current)) {
             return true;
+        }
+        if (current.isHidden()) {
+            if (!allowHiddenSibling) {
+                return false;
+            }
+        } else if (Modifier.isFinal(current.getModifiers())) {
+            return false;
         }
 
         CLEANING.set(true);
@@ -131,6 +150,9 @@ public final class EntityKlassSwapper {
         if (TWINS.containsKey(originalClass)) {
             return originalClass;
         }
+        if (!originalClass.isHidden() && Modifier.isFinal(originalClass.getModifiers())) {
+            return null;
+        }
 
         Class<?> cached = CACHE.get(originalClass);
         if (cached != null) {
@@ -150,15 +172,34 @@ public final class EntityKlassSwapper {
             }
 
             try {
-                ClassNode node = originalClass.isHidden()
-                    ? hiddenCopy(originalClass)
-                    : shadowSubclass(originalClass);
+                Class<?> lookupAnchor = originalClass;
+                ClassNode node;
+                if (originalClass.isHidden()) {
+                    byte[] bytes = bytesOf(originalClass);
+                    if (bytes != null) {
+                        node = hiddenCopy(originalClass, bytes);
+                    } else {
+                        Class<?> superClass = originalClass.getSuperclass();
+                        if (superClass == null || superClass == Object.class
+                            || superClass.isHidden() || Modifier.isFinal(superClass.getModifiers())) {
+                            throw new IllegalStateException("Cannot create sibling subclass for hidden class " + originalClass.getName());
+                        }
+                        lookupAnchor = superClass;
+                        node = hiddenSuperSubclass(originalClass, superClass);
+                    }
+                } else {
+                    node = shadowSubclass(originalClass);
+                }
 
                 ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
                 node.accept(writer);
-                Lookup lookup = MethodHandles.privateLookupIn(originalClass, JavaUtil.IMPL.get().get());
+                Lookup lookup = MethodHandles.privateLookupIn(lookupAnchor, JavaUtil.IMPL.get().get());
                 Class<?> twin = lookup.defineHiddenClass(writer.toByteArray(), true, ClassOption.STRONG)
                     .lookupClass();
+
+                if (originalClass.isHidden() && !verifyLayoutCompatible(originalClass, twin)) {
+                    throw new IllegalStateException("Field layout mismatch between " + originalClass.getName() + " and " + twin.getName());
+                }
 
                 CACHE.put(originalClass, twin);
                 TWINS.put(twin, originalClass);
@@ -166,7 +207,7 @@ public final class EntityKlassSwapper {
             } catch (Throwable throwable) {
                 FAILED.add(originalClass);
                 TheZenithMod.LOGGER.warn("[Zenith] unable to create inert class for {}", originalClass.getName(), throwable);
-                return Pig.class;
+                return null;
             }
         }
     }
@@ -182,14 +223,10 @@ public final class EntityKlassSwapper {
         return node;
     }
 
-    private static ClassNode hiddenCopy(Class<?> originalClass) {
-        byte[] bytes = bytesOf(originalClass);
-        if (bytes == null) {
-            throw new IllegalStateException("No class bytes available for hidden class " + originalClass.getName());
-        }
-
+    private static ClassNode hiddenCopy(Class<?> originalClass, byte[] bytes) {
         ClassNode node = new ClassNode();
         new ClassReader(bytes).accept(node, 0);
+        node.access &= ~Opcodes.ACC_FINAL;
         node.nestHostClass = null;
         node.nestMembers = null;
 
@@ -211,6 +248,131 @@ public final class EntityKlassSwapper {
         return node;
     }
 
+    private static ClassNode hiddenSuperSubclass(Class<?> originalClass, Class<?> superClass) {
+        ClassNode node = new ClassNode();
+        node.version = Opcodes.V17;
+        node.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER | Opcodes.ACC_SYNTHETIC;
+        node.name = shadowNameInPackage(superClass, originalClass);
+        node.superName = Type.getInternalName(superClass);
+        node.interfaces = new ArrayList<>();
+        for (Class<?> iface : originalClass.getInterfaces()) {
+            if (!iface.isHidden()) {
+                node.interfaces.add(Type.getInternalName(iface));
+            }
+        }
+
+        for (Field field : instanceFields(originalClass)) {
+            int fieldAccess = field.getModifiers() & (Opcodes.ACC_PUBLIC | Opcodes.ACC_PRIVATE
+                | Opcodes.ACC_PROTECTED | Opcodes.ACC_VOLATILE | Opcodes.ACC_TRANSIENT);
+            node.fields.add(new FieldNode(
+                fieldAccess,
+                field.getName(),
+                Type.getDescriptor(field.getType()),
+                null,
+                null
+            ));
+        }
+
+        Set<String> signatures = addOverrides(node, superClass);
+        addInterfaceMethodStubs(node, originalClass, signatures);
+        return node;
+    }
+
+    private static String shadowNameInPackage(Class<?> packageAnchor, Class<?> originalClass) {
+        String packageName = packageAnchor.getPackageName();
+        String className = originalClass.getName().replace('.', '_')
+            .replace('/', '_')
+            .replace('$', '_');
+        String simpleName = "ZenithShadow_" + className;
+        return packageName.isEmpty() ? simpleName : packageName.replace('.', '/') + "/" + simpleName;
+    }
+
+    private static List<Field> instanceFields(Class<?> type) {
+        List<Field> fields = new ArrayList<>();
+        for (Field field : type.getDeclaredFields()) {
+            if (!Modifier.isStatic(field.getModifiers())) {
+                fields.add(field);
+            }
+        }
+        return fields;
+    }
+
+    private static long fieldOffset(Field field) {
+        try {
+            return UnsafeUtil.objectFieldOffset(field);
+        } catch (Throwable ignored) {
+        }
+        Unsafe unsafe = JavaUtil.UNSAFE.get().get();
+        if (unsafe != null && !field.getDeclaringClass().isHidden()) {
+            return unsafe.objectFieldOffset(field);
+        }
+        return -1L;
+    }
+
+    private static boolean verifyLayoutCompatible(Class<?> originalClass, Class<?> twinClass) {
+        if (originalClass.getSuperclass() != twinClass.getSuperclass()) {
+            return false;
+        }
+        List<Field> origFields = instanceFields(originalClass);
+        List<Field> twinFields = instanceFields(twinClass);
+        if (origFields.size() != twinFields.size()) {
+            return false;
+        }
+        if (origFields.isEmpty()) {
+            return true;
+        }
+        for (int i = 0; i < origFields.size(); i++) {
+            Field orig = origFields.get(i);
+            Field twin = twinFields.get(i);
+            if (!orig.getName().equals(twin.getName()) || orig.getType() != twin.getType()) {
+                return false;
+            }
+            try {
+                long origOffset = fieldOffset(orig);
+                long twinOffset = fieldOffset(twin);
+                if (origOffset < 0L || origOffset != twinOffset) {
+                    return false;
+                }
+            } catch (Throwable throwable) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void addInterfaceMethodStubs(ClassNode node, Class<?> originalClass, Set<String> signatures) {
+        for (Class<?> iface : originalClass.getInterfaces()) {
+            if (iface.isHidden()) {
+                continue;
+            }
+            Method[] methods;
+            try {
+                methods = iface.getMethods();
+            } catch (Throwable throwable) {
+                continue;
+            }
+            for (Method method : methods) {
+                int modifiers = method.getModifiers();
+                if (Modifier.isStatic(modifiers) || Modifier.isPrivate(modifiers) || method.getDeclaringClass() == Object.class) {
+                    continue;
+                }
+                String descriptor;
+                try {
+                    descriptor = Type.getMethodDescriptor(method);
+                } catch (Throwable throwable) {
+                    continue;
+                }
+                if (!signatures.add(method.getName() + descriptor) || isZenithControlMethod(method.getName())) {
+                    continue;
+                }
+                int access = Opcodes.ACC_PUBLIC;
+                MethodNode stubNode = new MethodNode(access, method.getName(), descriptor, null, exceptionNames(method));
+                stub(stubNode);
+                node.methods.add(stubNode);
+            }
+        }
+    }
+
     //专属名字
     private static String shadowName(Class<?> originalClass) {
         String packageName = originalClass.getPackageName();
@@ -224,7 +386,7 @@ public final class EntityKlassSwapper {
     /**
      * 给生成类加上重写的方法
      */
-    private static void addOverrides(ClassNode node, Class<?> originalClass) {
+    private static Set<String> addOverrides(ClassNode node, Class<?> originalClass) {
         Set<String> signatures = new HashSet<>();
         for (Class<?> type = originalClass; type != null && type != Object.class;
              type = type.getSuperclass()) {
@@ -271,6 +433,7 @@ public final class EntityKlassSwapper {
                 }
             }
         }
+        return signatures;
     }
 
     /**
