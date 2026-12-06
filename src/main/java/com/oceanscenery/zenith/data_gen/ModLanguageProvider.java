@@ -34,10 +34,10 @@ public class ModLanguageProvider extends LanguageProvider {
             add("the_zenith_sword.configuration.render_offset", "剑轨渲染偏移(向下一格)");
             add("the_zenith_sword.configuration.section.the.zenith.sword.client.toml", "客户端设置");
             add("the_zenith_sword.configuration.enable_bypass_invulnerable.tooltip", "将保底伤害设置为100%");
-            add("the_zenith_sword.configuration.section.the.zenith.sword.server.toml", "服务端设置");
+            add("the_zenith_sword.configuration.section.the.zenith.sword.synced.toml", "服务端设置");
             add("the_zenith_sword.configuration.ensured_damage_for_player.tooltip", "设置对玩家的保底伤害");
             add("the_zenith_sword.configuration.ranged_damage_factor.tooltip", "设置远程伤害与近战伤害的比例");
-            add("the_zenith_sword.configuration.section.the.zenith.sword.server.toml.title", "服务端设置");
+            add("the_zenith_sword.configuration.section.the.zenith.sword.synced.toml.title", "服务端设置");
             add("the_zenith_sword.configuration.title", "模组设置");
             add("the_zenith_sword.configuration.ensured_damage_for_non_player.tooltip", "设置对非玩家生物的保底伤害");
             add("the_zenith_sword.configuration.default_damage.tooltip", "设置物品的默认攻击属性");
@@ -176,8 +176,8 @@ public class ModLanguageProvider extends LanguageProvider {
             add("the_zenith_sword.configuration.ranged_damage_factor.tooltip", "set the ratio of ranged damage to melee damage");
             add("the_zenith_sword.configuration.render_offset.tooltip", "lower the sword's trail by one block in first person, to emphasize the curve of the trajectory");
             add("the_zenith_sword.configuration.section.the.zenith.sword.client.toml", "Client Settings");
-            add("the_zenith_sword.configuration.section.the.zenith.sword.server.toml", "Server Settings");
-            add("the_zenith_sword.configuration.section.the.zenith.sword.server.toml.title", "Server Settings");
+            add("the_zenith_sword.configuration.section.the.zenith.sword.synced.toml", "Server Settings");
+            add("the_zenith_sword.configuration.section.the.zenith.sword.synced.toml.title", "Server Settings");
             add("the_zenith_sword.configuration.sort_farest.tooltip", "whether projectiles should target the farthest enemy first");
             add("the_zenith_sword.configuration.title", "Mod Settings");
             add("the_zenith_sword.configuration.trail_angle.tooltip", "determines the proportion of the sword's trail to the total flight path (central angle)");

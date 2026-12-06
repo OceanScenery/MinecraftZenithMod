@@ -47,7 +47,7 @@ public class LivingHurtPatcher {
         if (ins == null) {
             return false;
         }
-        if (hasHurtHeadHook(method)) {
+        if (LivingTotalPatcher.isPatched(method) || hasHurtHeadHook(method)) {
             return false;
         }
         InsnList patch = new InsnList();
