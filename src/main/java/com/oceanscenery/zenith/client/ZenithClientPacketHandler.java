@@ -6,6 +6,8 @@ import com.oceanscenery.zenith.client.packet.SyncZenithSlotPacket;
 import com.oceanscenery.zenith.event.CapabilitiesHandler;
 import com.oceanscenery.zenith.mixin.accessor.ClientLevelAccessor;
 import com.oceanscenery.zenith.mixin.accessor.EntityAccessor;
+import com.oceanscenery.zenith.mixin.accessor.EntityLookupAccessor;
+import com.oceanscenery.zenith.mixin.accessor.EntityTickListAccessor;
 import com.oceanscenery.zenith.mixin.accessor.TransientEntitySectionManagerAccessor;
 import com.oceanscenery.zenith.mixin_extension.IZenithEntityExtension;
 import com.oceanscenery.zenith.util.ConfigUtil;
@@ -15,6 +17,7 @@ import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithHitMa
 import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithSlot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -132,7 +135,8 @@ public final class ZenithClientPacketHandler {
         if (entity == null || !packet.entityUuid().equals(forced ? IZenithEntityExtension.of(entity).zenith$rawId() : entity.getUUID())) {
             if (firstAttempt && packet.type() == SyncZenithMarkPacket.FORCED_REMOVAL && ConfigUtil.forceRemoval()) {
                 for (Entity visible : level.entitiesForRendering()) {
-                    if (visible.getId() == packet.entityId() && packet.entityUuid().equals(IZenithEntityExtension.of(visible).zenith$rawId())) {
+                    if (((EntityAccessor) visible).zenith$rawNetworkId() == packet.entityId()
+                        && packet.entityUuid().equals(IZenithEntityExtension.of(visible).zenith$rawId())) {
                         return apply(visible, packet);
                     }
                 }
@@ -177,7 +181,7 @@ public final class ZenithClientPacketHandler {
                     var manager = (TransientEntitySectionManagerAccessor) client.getEntityStorage();
                     registrations.begin(entity, packet.entityUuid(), client.zenith$tickingEntities(), manager.zenith$lookup(), manager.zenith$sections());
                 }
-                if (!marked && level.getEntity(packet.entityId()) == entity) {
+                if ((!marked || shouldRemove) && level.getEntity(packet.entityId()) == entity) {
                     level.removeEntity(packet.entityId(), Entity.RemovalReason.DISCARDED);
                 }
             } finally {
@@ -216,19 +220,28 @@ public final class ZenithClientPacketHandler {
 
     //在客户端移除实体
     private static void finishClientRemoval(ClientLevel level, Entity entity, SyncZenithMarkPacket packet) {
-        var manager = (TransientEntitySectionManagerAccessor) ((ClientLevelAccessor) level).getEntityStorage();
+        var client = (ClientLevelAccessor) level;
+        var manager = (TransientEntitySectionManagerAccessor) client.getEntityStorage();
         var lookup = manager.zenith$lookup();
-        if (lookup.getEntity(packet.entityId()) != entity || lookup.getEntity(packet.entityUuid()) != entity) {
+        var sections = manager.zenith$sections();
+        var accessor = (EntityAccessor) entity;
+        BlockPos rawPos = accessor.zenith$rawBlockPosition();
+        long key = SectionPos.asLong(rawPos != null ? rawPos : entity.blockPosition());
+        var section = sections.getSection(key);
+
+        boolean inById = lookup.getEntity(packet.entityId()) == entity;
+        boolean inByUuid = lookup.getEntity(packet.entityUuid()) == entity;
+        boolean inSection = section != null && section.getEntities().anyMatch(e -> e == entity);
+        var tickList = (EntityTickListAccessor) client.zenith$tickingEntities();
+        boolean inTicking = tickList.zenith$getActive().get(packet.entityId()) == entity
+            || tickList.zenith$getPassive().get(packet.entityId()) == entity;
+        if (!inById && !inByUuid && !inSection && !inTicking) {
             return;
         }
 
-        long key = SectionPos.asLong(entity.blockPosition());
-        var sections = manager.zenith$sections();
-        var section = sections.getSection(key);
         if (section != null && section.remove(entity) && section.isEmpty()) {
             sections.remove(key);
         }
-        var accessor = (EntityAccessor) entity;
         accessor.zenith$setRemovalReason(Entity.RemovalReason.DISCARDED);
         accessor.zenith$setLevelCallback(EntityInLevelCallback.NULL);
         var callbacks = manager.zenith$callbacks();
@@ -237,6 +250,14 @@ public final class ZenithClientPacketHandler {
         callbacks.onDestroyed(entity);
         if (lookup.getEntity(packet.entityId()) == entity && lookup.getEntity(packet.entityUuid()) == entity) {
             lookup.remove(entity);
+        } else {
+            var lookupAccessor = (EntityLookupAccessor) lookup;
+            if (lookup.getEntity(packet.entityId()) == entity) {
+                lookupAccessor.zenith$getById().remove(packet.entityId());
+            }
+            if (lookup.getEntity(packet.entityUuid()) == entity) {
+                lookupAccessor.zenith$byUuid().remove(packet.entityUuid());
+            }
         }
     }
 

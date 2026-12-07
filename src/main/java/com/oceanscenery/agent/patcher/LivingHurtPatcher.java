@@ -47,7 +47,8 @@ public class LivingHurtPatcher {
         if (ins == null) {
             return false;
         }
-        if (hasHurtHeadHook(method)) {
+        //幂等保护,由于TotalPatcher是最后一个转换器,所以用它来检验
+        if (LivingTotalPatcher.isPatched(method) || hasHurtHeadHook(method)) {
             return false;
         }
         InsnList patch = new InsnList();

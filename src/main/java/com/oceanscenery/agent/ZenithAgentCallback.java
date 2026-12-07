@@ -14,6 +14,9 @@ import org.objectweb.asm.tree.FrameNode;
 import java.io.IOException;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.ProtectionDomain;
@@ -118,6 +121,7 @@ public final class ZenithAgentCallback {
                 int count = 0;
                 count += IgnoreRunner.ignoreRun(() -> inst.retransformClasses(dispatcher)) ? 1 : 0;
                 count += IgnoreRunner.ignoreRun(() -> inst.retransformClasses(manager)) ? 1 : 0;
+
                 if (count <= 0) {
                     inst.removeTransformer(patcher);
                     throw failure;
@@ -138,17 +142,14 @@ public final class ZenithAgentCallback {
             targets = LivingClassFinder.findTargets();
             transformer = new ZenithTransformer(targets);
             inst.addTransformer(ACTIVE_PATCHER, true);
+            //防止重入,直接切换状态
+            state = State.EARLY;
             TheZenithMod.LOGGER.info("[Zenith] instrumentation acquired: retransform={} redefine={}",
                 inst.isRetransformClassesSupported(), inst.isRedefineClassesSupported()
             );
             TheZenithMod.LOGGER.info("[Zenith] patching enabled for {} target classes", targets.size());
         }
         retransformLoaded();
-        synchronized (LOCK) {
-            if (state == State.NONE) {
-                state = State.EARLY;
-            }
-        }
     }
 
     private static void installLateTransformer(Instrumentation inst) {
@@ -281,6 +282,48 @@ public final class ZenithAgentCallback {
         }
     }
 
+    //放行致命错误,否则会卡死
+    private static boolean isFatalError(Throwable t) {
+        return t instanceof OutOfMemoryError || t instanceof StackOverflowError;
+    }
+
+    //批量转换并在捕获Throwable之后改成单次处理
+    static int[] retransformBatch(Instrumentation inst, List<Class<?>> batch) {
+        int transformed = 0;
+        int failed = 0;
+        if (batch.isEmpty()) {
+            return new int[]{0, 0};
+        }
+        try {
+            inst.retransformClasses(batch.toArray(Class[]::new));
+            transformed += batch.size();
+        } catch (Throwable exception) {
+            if (isFatalError(exception)) {
+                throw (Error) exception;
+            }
+            for (Class<?> c : batch) {
+                if (c == null || c.isHidden() || !inst.isModifiableClass(c)) {
+                    continue;
+                }
+                try {
+                    inst.retransformClasses(c);
+                    transformed++;
+                } catch (Throwable e) {
+                    if (isFatalError(e)) {
+                        throw (Error) e;
+                    }
+                    failed++;
+                    TheZenithMod.LOGGER.error(
+                        "[ZenithAgent] retransform failed for {}, continuing with remaining classes",
+                        c.getName(),
+                        e
+                    );
+                }
+            }
+        }
+        return new int[]{transformed, failed};
+    }
+
     private static void retransformLoaded() {
         Instrumentation inst = instrumentation;
         if (inst == null) {
@@ -289,7 +332,8 @@ public final class ZenithAgentCallback {
 
         List<Class<?>> pending = new ArrayList<>();
         for (Class<?> clazz : inst.getAllLoadedClasses()) {
-            if (clazz == null || clazz.isArray() || clazz.isPrimitive()) {
+            //提前过滤不可转换的类,防止不必要的异常处理
+            if (clazz == null || clazz.isArray() || clazz.isPrimitive() || clazz.isHidden()) {
                 continue;
             }
             String name = clazz.getName().replace('.', '/');
@@ -311,27 +355,11 @@ public final class ZenithAgentCallback {
         try {
             List<Class<?>> retransforms = new ArrayList<>();
             for (Class<?> clazz : pending) {
-                try {
-                    retransforms.add(clazz);
-                    if (retransforms.size() >= 10) {
-                        inst.retransformClasses(retransforms.toArray(Class[]::new));
-                        transformed += 10;
-                        retransforms.clear();
-                    }
-                } catch (Exception | LinkageError exception) {
-                    for (Class<?> c : retransforms) {
-                        try {
-                            inst.retransformClasses(c);
-                            transformed++;
-                        } catch (Exception | LinkageError e) {
-                            failed++;
-                            TheZenithMod.LOGGER.error(
-                                "[ZenithAgent] retransform failed for {}, continuing with remaining classes",
-                                c.getName(),
-                                e
-                            );
-                        }
-                    }
+                retransforms.add(clazz);
+                if (retransforms.size() >= 10) {
+                    int[] counts = retransformBatch(inst, retransforms);
+                    transformed += counts[0];
+                    failed += counts[1];
                     retransforms.clear();
                 }
                 sinceCacheClear++;
@@ -345,26 +373,10 @@ public final class ZenithAgentCallback {
                 }
             }
             if (!retransforms.isEmpty()) {
-                try {
-                    inst.retransformClasses(retransforms.toArray(Class[]::new));
-                    transformed += retransforms.size();
-                } catch (Exception | LinkageError exception) {
-                    for (Class<?> c : retransforms) {
-                        try {
-                            inst.retransformClasses(c);
-                            transformed++;
-                        } catch (Exception | LinkageError e) {
-                            failed++;
-                            TheZenithMod.LOGGER.error(
-                                "[ZenithAgent] retransform failed for {}, continuing with remaining classes",
-                                c.getName(),
-                                e
-                            );
-                        }
-                    }
-                } finally {
-                    retransforms.clear();
-                }
+                int[] counts = retransformBatch(inst, retransforms);
+                transformed += counts[0];
+                failed += counts[1];
+                retransforms.clear();
             }
         } finally {
             clearAllAnalysisCaches();

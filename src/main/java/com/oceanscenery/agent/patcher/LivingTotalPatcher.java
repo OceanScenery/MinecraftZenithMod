@@ -121,13 +121,13 @@ public final class LivingTotalPatcher {
         return false;
     }
 
+    //仅检查父类链上的非私有/非静态/非抽象方法,不再处理默认方法
     //检查一个类的某个方法是否有有效（有方法体）的父类方法
     private static boolean hasSuper(ClassNode owner, MethodNode m, ClassLoader loader) {
         if ((m.access & ACC_PRIVATE) != 0) {
             return false;
         }
         String key = m.name + m.desc;
-        Set<String> interfaces = new LinkedHashSet<>();
         for (String n = owner.superName; n != null; ) {
             Header h = header(n, loader);
             if (h == MISSING) {
@@ -145,52 +145,9 @@ public final class LivingTotalPatcher {
                 return (access & (ACC_PUBLIC | ACC_PROTECTED)) != 0 ||
                     n.substring(0, n.lastIndexOf('/') + 1).equals(owner.name.substring(0, owner.name.lastIndexOf('/') + 1));
             }
-            //沿路收集所有实现的接口
-            interfaces.addAll(h.interfaces);
             n = h.parent;
         }
-        //声明了目标方法的接口集合
-        Set<String> declarations = new HashSet<>();
-        //栈
-        Deque<String> pending = new ArrayDeque<>(interfaces);
-        //已经浏览过的接口
-        Set<String> visited = new HashSet<>();
-        while (!pending.isEmpty()) {
-            String name = pending.pop();
-            if (!visited.add(name)) {
-                //已经浏览过，所以不重复浏览
-                continue;
-            }
-            //找到接口的Header对象
-            Header h = header(name, loader);
-            if (h == MISSING) {
-                return false;
-            }
-            //向上遍历接口的同名方法
-            Integer access = h.methods.get(key);
-            if (access != null && (access & (ACC_PRIVATE | ACC_STATIC)) == 0) {
-                declarations.add(name);
-            }
-            pending.addAll(h.interfaces);
-        }
-        Set<String> mostSpecific = new HashSet<>(declarations);
-        visited.clear();
-        for (String name : declarations) {
-            //所有要处理接口的所有父类接口，可能与已有接口部分重合
-            pending.addAll(header(name, loader).interfaces);
-        }
-        while (!pending.isEmpty()) {
-            //将所有父类接口移除，以达到只调用直接父类接口方法的效果
-            String name = pending.pop();
-            if (!visited.add(name)) {
-                continue;
-            }
-            mostSpecific.remove(name);
-            pending.addAll(header(name, loader).interfaces);
-        }
-        //排除掉接口根本没有实现的可能性
-        //排除掉有两个可调用的接口默认方法的可能性
-        return mostSpecific.stream().filter(n -> (header(n, loader).methods.get(key) & ACC_ABSTRACT) == 0).count() == 1;
+        return false;
     }
 
     //默认返回false或0或无返回值的原版方法
@@ -250,7 +207,7 @@ public final class LivingTotalPatcher {
                 continue;
             }
             //对于已经处理过的类不做处理
-            if (alreadyPatched(m, vanilla) || (argumentsOnly && startsWithMarkCheck(m, false))) {
+            if (alreadyPatched(m, vanilla) || startsWithMarkCheck(m, false)) {
                 continue;
             }
             //当前方法的返回值
@@ -269,6 +226,24 @@ public final class LivingTotalPatcher {
             head.add(start);
             //临时的判断,不修改返回布尔和void类型以外的方法
             if (!callSuper && (result.getSort() == Type.OBJECT || result.getSort() == Type.ARRAY)) {
+                if (!vanilla) {
+                    InsnList swapHead = new InsnList();
+                    int slot = instance ? 1 : 0;
+                    for (Type arg : args) {
+                        if (arg.getSort() == Type.OBJECT && entityArguments.computeIfAbsent(arg.getInternalName(),
+                            name -> mayBeEntityArgument(name, owner, loader))) {
+                            appendEnsureSwapped(swapHead, slot, false);
+                        }
+                        slot += arg.getSize();
+                    }
+                    if (checkSelf) {
+                        appendEnsureSwapped(swapHead, 0, true);
+                    }
+                    if (swapHead.size() > 0) {
+                        m.instructions.insert(swapHead);
+                        changed = true;
+                    }
+                }
                 continue;
             }
             //如果为true，代表有可能要直接返回默认值而不是调用父类方法（即参数合法性检查优先于调用父类方法）
@@ -278,7 +253,7 @@ public final class LivingTotalPatcher {
                 for (Type arg : args) {
                     if (arg.getSort() == Type.OBJECT && entityArguments.computeIfAbsent(arg.getInternalName(),
                         name -> mayBeEntityArgument(name, owner, loader))) {
-                        branchIfMarked(head, slot, fallback);
+                        branchIfMarked(head, slot, fallback, !entity ? "markedNonEntityArg" : "marked");
                         usesFallback = true;
                     }
                     //检查下一个
@@ -286,11 +261,11 @@ public final class LivingTotalPatcher {
                 }
             }
             if (checkSelf) {
-                branchIfMarked(head, 0, callSuper ? parent : fallback);
+                branchIfMarked(head, 0, callSuper ? parent : fallback, "markedSelf");
                 usesFallback |= !callSuper;
             }
-            //把语句插在开头
-            if (argumentsOnly && !usesFallback) {
+            //如果没有可能的实体参数就不再包裹try-catch块(其实完全不用包,毕竟抛出异常大概率炸一大串根本包不住)
+            if ((argumentsOnly || (!vanilla && !entity)) && !usesFallback) {
                 continue;
             }
             m.instructions.insert(head);
@@ -353,10 +328,27 @@ public final class LivingTotalPatcher {
      * @param slot   局部变量的序号
      * @param target 跳转目标
      */
-    private static void branchIfMarked(InsnList out, int slot, LabelNode target) {
+    private static void branchIfMarked(InsnList out, int slot, LabelNode target, String hookMethod) {
         out.add(new VarInsnNode(ALOAD, slot));
-        out.add(new MethodInsnNode(INVOKESTATIC, MARK_HOOK, "marked", "(Ljava/lang/Object;)Z", false));
+        out.add(new MethodInsnNode(
+            INVOKESTATIC,
+            MARK_HOOK,
+            hookMethod,
+            "(Ljava/lang/Object;)Z",
+            false
+        ));
         out.add(new JumpInsnNode(IFNE, target));
+    }
+
+    private static void appendEnsureSwapped(InsnList out, int slot, boolean self) {
+        out.add(new VarInsnNode(ALOAD, slot));
+        out.add(new MethodInsnNode(
+            INVOKESTATIC,
+            MARK_HOOK,
+            self ? "ensureSwappedSelf" : "ensureSwapped",
+            "(Ljava/lang/Object;)V",
+            false
+        ));
     }
 
     //获取类型对应的栈帧类型
@@ -384,6 +376,10 @@ public final class LivingTotalPatcher {
             out.add(new InsnNode(constant));
         }
         out.add(new InsnNode(type.getOpcode(IRETURN)));
+    }
+
+    static boolean isPatched(MethodNode m) {
+        return alreadyPatched(m, false) || startsWithMarkCheck(m, false);
     }
 
     //是否已经处理过
@@ -419,6 +415,10 @@ public final class LivingTotalPatcher {
             && n.getNext() instanceof MethodInsnNode call
             && call.getOpcode() == INVOKESTATIC
             && (MARK_HOOK.equals(call.owner) || EXTENSION.equals(call.owner))
-            && "marked".equals(call.name) && "(Ljava/lang/Object;)Z".equals(call.desc);
+            && (("marked".equals(call.name) && "(Ljava/lang/Object;)Z".equals(call.desc))
+            || ("markedSelf".equals(call.name) && "(Ljava/lang/Object;)Z".equals(call.desc))
+            || ("markedNonEntityArg".equals(call.name) && "(Ljava/lang/Object;)Z".equals(call.desc))
+            || ("ensureSwapped".equals(call.name) && "(Ljava/lang/Object;)V".equals(call.desc))
+            || ("ensureSwappedSelf".equals(call.name) && "(Ljava/lang/Object;)V".equals(call.desc)));
     }
 }

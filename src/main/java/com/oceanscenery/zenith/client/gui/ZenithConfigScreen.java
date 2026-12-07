@@ -84,6 +84,7 @@ public final class ZenithConfigScreen extends Screen {
         removalEntries.add(Entry.booleanEntry("scan_container", config.scanContainer));
         removalEntries.add(Entry.booleanEntry("rescan_static_entity_containers", config.rescanStaticEntityContainers));
         removalEntries.add(Entry.booleanEntry("replace_entity_class_pointer", config.replaceEntityClassPointer));
+        removalEntries.add(Entry.booleanEntry("intercept_non_entity_methods", config.interceptNonEntityMethods));
     }
 
     private List<Entry> entriesFor(Page targetPage) {

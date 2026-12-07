@@ -39,6 +39,10 @@ public final class LivingHealthPatcher {
         if ((method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE | Opcodes.ACC_STATIC)) != 0) {
             return false;
         }
+        // 幂等保护,防止特殊情况下被二次插桩导致VerifyError
+        if (LivingTotalPatcher.isPatched(method)) {
+            return false;
+        }
 
         boolean flag = false;
         for (AbstractInsnNode instruction = method.instructions.getFirst();
@@ -80,7 +84,8 @@ public final class LivingHealthPatcher {
         if (ins == null) {
             return false;
         }
-        if (hasHeadHookCall(method, ZenithTransformer.SET_HEALTH_HEAD, ZenithTransformer.SET_HEALTH_HEAD_DES)) {
+        // 幂等保护,防止误判
+        if (LivingTotalPatcher.isPatched(method) || hasHeadHookCall(method, ZenithTransformer.SET_HEALTH_HEAD, ZenithTransformer.SET_HEALTH_HEAD_DES)) {
             return false;
         }
 
@@ -105,6 +110,9 @@ public final class LivingHealthPatcher {
         }
 
         if ((method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE | Opcodes.ACC_STATIC)) != 0) {
+            return false;
+        }
+        if (LivingTotalPatcher.isPatched(method)) {
             return false;
         }
 
@@ -141,6 +149,9 @@ public final class LivingHealthPatcher {
         }
 
         if ((method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE | Opcodes.ACC_STATIC)) != 0) {
+            return false;
+        }
+        if (LivingTotalPatcher.isPatched(method)) {
             return false;
         }
 

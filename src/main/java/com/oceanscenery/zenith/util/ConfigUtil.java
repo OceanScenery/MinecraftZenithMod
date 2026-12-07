@@ -82,6 +82,10 @@ public class ConfigUtil {
         return ZenithConfigs.ZENITH_CONFIG.rescanStaticEntityContainers.get();
     }
 
+    public static boolean interceptNonEntityMethods() {
+        return ZenithConfigs.ZENITH_CONFIG.interceptNonEntityMethods.get();
+    }
+
     public static void rethrowUnlessRemove(RuntimeException failure) {
         try {
             if (ZenithConfigs.CONFIG.isLoaded() && forceRemoval()) {

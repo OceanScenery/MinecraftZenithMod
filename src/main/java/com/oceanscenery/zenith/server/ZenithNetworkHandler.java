@@ -5,6 +5,7 @@ import com.oceanscenery.zenith.client.packet.SyncZenithMarkPacket;
 import com.oceanscenery.zenith.client.packet.SyncZenithSlotPacket;
 import com.oceanscenery.zenith.client.packet.ZenithSendPickedEntityInfPacket;
 import com.oceanscenery.zenith.event.CapabilitiesHandler;
+import com.oceanscenery.zenith.mixin.accessor.EntityAccessor;
 import com.oceanscenery.zenith.mixin_extension.IZenithEntityExtension;
 import com.oceanscenery.zenith.server.packet.*;
 import com.oceanscenery.zenith.mod_class.capabilities.cap_interface.IZenithHealthMark;
@@ -182,7 +183,10 @@ public class ZenithNetworkHandler {
      */
     public static void sendSnapshot(ServerPlayer player, Entity entity) {
         if (IZenithEntityExtension.of(entity).zenith$isAllReturn()) {
-            playToClient(forcedRemovalPacket(entity), player);
+            SyncZenithMarkPacket packet = forcedRemovalPacket(entity);
+            if (packet != null) {
+                playToClient(packet, player);
+            }
             return;
         }
         SyncZenithMarkPacket hit = createHitPacketFrom(entity);
@@ -197,14 +201,30 @@ public class ZenithNetworkHandler {
     }
 
     private static SyncZenithMarkPacket forcedRemovalPacket(Entity entity) {
+        if (entity == null) {
+            return null;
+        }
+        var rawId = IZenithEntityExtension.of(entity).zenith$rawId();
+        if (rawId == null) {
+            rawId = entity.getUUID();
+        }
+        if (rawId == null) {
+            return null;
+        }
         return new SyncZenithMarkPacket(
-            entity.getId(), entity.getUUID(), SyncZenithMarkPacket.FORCED_REMOVAL,
+            ((EntityAccessor) entity).zenith$rawNetworkId(), rawId, SyncZenithMarkPacket.FORCED_REMOVAL,
             0L, 0L, true, 0f
         );
     }
 
     public static void syncForcedRemoval(Entity entity) {
-        CHANNEL.send(PacketDistributor.DIMENSION.with(() -> entity.level().dimension()), forcedRemovalPacket(entity));
+        if (entity == null || entity.level().isClientSide()) {
+            return;
+        }
+        SyncZenithMarkPacket packet = forcedRemovalPacket(entity);
+        if (packet != null) {
+            CHANNEL.send(PacketDistributor.DIMENSION.with(() -> entity.level().dimension()), packet);
+        }
     }
 
     /**
