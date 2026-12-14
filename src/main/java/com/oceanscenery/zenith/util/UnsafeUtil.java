@@ -1,25 +1,28 @@
 package com.oceanscenery.zenith.util;
 
-import com.oceanscenery.zenith.TheZenithMod;
 import sun.misc.Unsafe;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
-import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
 
 @SuppressWarnings("removal")
 public class UnsafeUtil {
-    private static final Map<String, MethodHandle> UNSAFE_METHODS = new ConcurrentHashMap<>();
-
-    private static volatile Object tool = null;
-
     public static Unsafe getUnsafe() {
         return JavaUtil.UNSAFE.get().get();
     }
+
+    public static long objectFieldOffset(Field field) {
+        Objects.requireNonNull(field);
+        Unsafe unsafe = getUnsafe();
+        if (unsafe != null && !field.getDeclaringClass().isHidden()) {
+            return unsafe.objectFieldOffset(field);
+        }
+        return -1L;
+    }
+
+    /*
+    private static final Map<String, MethodHandle> UNSAFE_METHODS = new ConcurrentHashMap<>();
+    private static volatile Object tool = null;
 
     private static Object getInnerUnsafe() {
         Object current = tool;
@@ -90,4 +93,5 @@ public class UnsafeUtil {
             throw reportFailure("Failed to invoke jdk.internal.misc.Unsafe#getReference", t);
         }
     }
+    */
 }

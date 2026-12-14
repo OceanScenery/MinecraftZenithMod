@@ -1,6 +1,5 @@
 package com.oceanscenery.zenith.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.oceanscenery.zenith.TheZenithMod;
 import com.oceanscenery.zenith.client.gui.GhostConfigScreen;
 import com.oceanscenery.zenith.mixin.accessor.KeyMappingAccessor;
@@ -24,6 +23,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import org.lwjgl.glfw.GLFW;
 
 import static com.oceanscenery.zenith.client.RenderEntityTip.currId;
 
@@ -31,7 +31,7 @@ import static com.oceanscenery.zenith.client.RenderEntityTip.currId;
 public class ClientSendPackets {
     @SubscribeEvent
     public static void onRightClickItem(ScreenEvent.MouseButtonPressed.Pre event) {
-        if (event.getButton() != InputConstants.MOUSE_BUTTON_RIGHT) {
+        if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             return;
         }
         Screen screen = event.getScreen();
@@ -51,7 +51,8 @@ public class ClientSendPackets {
             if (slot_index < 0 || slot_index >= slot.container.getContainerSize()) {
                 return;
             }
-            boolean ctrlDown = InputConstants.isKeyDown(InputConstants.KEY_LCONTROL);
+            long window = mc.getWindow().handle();
+            boolean ctrlDown = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_LEFT_CONTROL) == GLFW.GLFW_PRESS;
             if (ctrlDown) {
                 ZenithNetworkHandler.sendToServer(new CycleAttackModePacket(slot_index));
             } else {

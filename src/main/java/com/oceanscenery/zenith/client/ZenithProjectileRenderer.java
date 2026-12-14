@@ -1,11 +1,14 @@
 package com.oceanscenery.zenith.client;
 
+import com.mojang.blaze3d.PrimitiveTopology;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.oceanscenery.zenith.TheZenithMod;
 import com.oceanscenery.zenith.mod_class.entity.ZenithProjectile;
 import com.oceanscenery.zenith.registry.ZenithConfigs;
@@ -40,7 +43,6 @@ import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 
@@ -109,7 +111,7 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
     }
 
     @Override
-    public boolean shouldRender(ZenithProjectile entity, @NonNull Frustum frustum, double x, double y, double z, float partialTick) {
+    public boolean shouldRender(ZenithProjectile entity, Frustum frustum, double x, double y, double z) {
         return true;
     }
 
@@ -224,12 +226,12 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
         , SubmitNodeCollector collector, double x, double y, double z) {
         swordPoses.last().set(pose);
         swordPoses.translate(x, y, z);
-        swordPoses.rotate(Quaternion.rotate(state.normal, -PosUtil.getPolar(state.progressAngle, state.distance)).toQuaternionf());
-        swordPoses.rotate(state.fixed[2]);
-        swordPoses.rotate(state.fixed[1]);
-        swordPoses.rotate(state.fixed[0]);
-        swordPoses.rotate(Q2);
-        swordPoses.rotate(Q1);
+        swordPoses.mulPose(Quaternion.rotate(state.normal, -PosUtil.getPolar(state.progressAngle, state.distance)).toQuaternionf());
+        swordPoses.mulPose(state.fixed[2]);
+        swordPoses.mulPose(state.fixed[1]);
+        swordPoses.mulPose(state.fixed[0]);
+        swordPoses.mulPose(Q2);
+        swordPoses.mulPose(Q1);
         state.itemState.submit(swordPoses, collector, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
     }
 
@@ -243,12 +245,15 @@ public final class ZenithProjectileRenderer extends EntityRenderer<ZenithProject
         try {
             RenderPipeline pipeline = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
                 .withLocation(TheZenithMod.loc("pipeline/projectile_trail_halo"))
+                .withVertexShader("core/rendertype_lightning")
+                .withFragmentShader("core/rendertype_lightning")
                 .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
-                .withDepthStencilState(new DepthStencilState(
-                    RenderPipelines.DRAGON_RAYS.getDepthStencilState().depthTest(), false))
+                .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
                 .build();
             RenderType halo = RenderType.create("zenith_projectile_trail_halo",
-                RenderSetup.builder(pipeline).setOitPipelines(RenderPipelines.OIT_DRAGON_RAYS).createRenderSetup());
+                RenderSetup.builder(pipeline).createRenderSetup());
             event.registerPipeline(pipeline);
             additiveHalo = halo;
         } catch (RuntimeException | LinkageError failure) {

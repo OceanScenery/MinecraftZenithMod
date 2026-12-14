@@ -3,21 +3,17 @@ package com.oceanscenery.agent.patcher;
 import com.oceanscenery.agent.util.MethodConst;
 import com.oceanscenery.zenith.TheZenithMod;
 import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.lang.instrument.ClassFileTransformer;
 import java.security.ProtectionDomain;
-import java.util.Map;
-import java.util.WeakHashMap;
-import java.util.concurrent.ConcurrentHashMap;
 
 public final class InnerPatcher implements ClassFileTransformer {
+    /*
     private static final String ENTITY = MethodConst.ClassName.ENTITY;
     private static final String MISSING_PARENT = "";
     private static final Map<ClassLoader, Map<String, String>> PARENTS = new WeakHashMap<>();
@@ -26,6 +22,8 @@ public final class InnerPatcher implements ClassFileTransformer {
         "cpw/mods/", "net/neoforged/", "org/spongepowered/asm/", "org/objectweb/asm/",
         "com/oceanscenery/zenith/", "com/oceanscenery/agent/"
     };
+    */
+
     //尝试一下能否正常转换
     public void tryTargets(Class<?>... targets) {
         for (Class<?> target : targets) {
@@ -58,12 +56,15 @@ public final class InnerPatcher implements ClassFileTransformer {
             classNode.accept(writer);
             return writer.toByteArray();
         }
+        /*
         if (classBeingRedefined == null) {
             return stripEntityFinal(loader, className, classfileBuffer);
         }
+        */
         return null;
     }
 
+    /*
     static byte[] stripEntityFinal(ClassLoader loader, String className, byte[] classfileBuffer) {
         if (loader == null || loader == ClassLoader.getPlatformClassLoader() || isExcluded(className) || className.startsWith("net/minecraft/")) {
             return null;
@@ -137,6 +138,7 @@ public final class InnerPatcher implements ClassFileTransformer {
             }
         });
     }
+    */
 
     private boolean patch(ClassNode clz) {
         for (MethodNode method : clz.methods) {

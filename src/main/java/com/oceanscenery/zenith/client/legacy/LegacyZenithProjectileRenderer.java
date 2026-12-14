@@ -68,7 +68,7 @@ public class LegacyZenithProjectileRenderer extends EntityRenderer<ZenithProject
     }
 
     @Override
-    public boolean shouldRender(@NotNull ZenithProjectile entity, @NotNull Frustum camera, double camX, double camY, double camZ, float partialTick) {
+    public boolean shouldRender(@NotNull ZenithProjectile entity, @NotNull Frustum camera, double camX, double camY, double camZ) {
         return !entity.isRemoved() && entity.isAlive();
     }
 
@@ -182,16 +182,16 @@ public class LegacyZenithProjectileRenderer extends EntityRenderer<ZenithProject
 
         Vector3 toCenter = new Vector3(0, 0, 1).rot(r4.multiply(tmp));
         if (state.round != null && firstPerson && false) {
-            poseStack.rotate(Quaternion.trans(toCenter, state.round).toQuaternionf());
+            poseStack.mulPose(Quaternion.trans(toCenter, state.round).toQuaternionf());
         }
 
-        poseStack.rotate(r4.toQuaternionf());
-        poseStack.rotate(r3.toQuaternionf());
-        poseStack.rotate(r2.toQuaternionf());
-        poseStack.rotate(r1.toQuaternionf());
+        poseStack.mulPose(r4.toQuaternionf());
+        poseStack.mulPose(r3.toQuaternionf());
+        poseStack.mulPose(r2.toQuaternionf());
+        poseStack.mulPose(r1.toQuaternionf());
 
-        poseStack.rotate(Q2);
-        poseStack.rotate(Q1);
+        poseStack.mulPose(Q2);
+        poseStack.mulPose(Q1);
 
         state.itemState.submit(
             poseStack,

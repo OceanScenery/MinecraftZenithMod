@@ -24,7 +24,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -103,7 +102,7 @@ public class ZenithItem extends Item {
 
     public void attack(@NotNull ItemStack usedItem, LivingEntity attacker, Level level, InteractionHand hand, AttackFilter filter) {
         if (this.canAttack(usedItem, attacker)) {
-            attacker.swing(hand, SwingAnimation.DEFAULT, true);
+            attacker.swing(hand, true);
             usedItem.set(ZenithDataComponents.LAST_USE_TIME, new LastUseTime(level.getGameTime()));
             Vector3[] relative = Vector3.getReferFromAngle(attacker.getXRot(), attacker.getYRot());
             Vec3 initial = new Vector3(0, 0, 100).VecInNewRefer(relative, Vector3.WORLD).toVec3();
@@ -119,7 +118,7 @@ public class ZenithItem extends Item {
             for (Entity entity : list) {
                 AABB aabb = entity.getBoundingBox().inflate(2);
                 if (aabb.clip(attacker.getEyePosition(), attacker.getEyePosition().add(initial)).isPresent()) {
-                    if (filter.canAttack(attacker, entity, usedItem)) {
+                    if (DamageHandler.DEFAULT_FILTER.canAttack(attacker, entity, usedItem)) {
                         victim.add(entity);
                         Vec3 hitPos = entity.getBoundingBox().getCenter();
                         farest = Math.max(farest, hitPos.distanceTo(attacker.getEyePosition()));
@@ -148,7 +147,7 @@ public class ZenithItem extends Item {
             distance += 1;
 
             for (Entity entity : victim) {
-                DamageHandler.applyDirectDamage(attacker, entity, usedItem, 3, (float) attacker.getAttributeValue(Attributes.ATTACK_DAMAGE), filter);
+                DamageHandler.applyDirectDamage(attacker, entity, usedItem, 3, (float) attacker.getAttributeValue(Attributes.ATTACK_DAMAGE));
             }
 
             int type1 = random.nextInt(1, TYPE_AMOUNT);
@@ -174,7 +173,7 @@ public class ZenithItem extends Item {
                 return;
             }
 
-            attacker.swing(hand, SwingAnimation.DEFAULT, true);
+            attacker.swing(hand, true);
             usedItem.set(ZenithDataComponents.LAST_USE_TIME, new LastUseTime(attacker.level().getGameTime()));
             Vector3[] relative = Vector3.getReferFromVec(
                 Vector3.of(target.getBoundingBox().getCenter().subtract(attacker.getEyePosition()))
@@ -204,7 +203,7 @@ public class ZenithItem extends Item {
             distance += 1;
 
             for (Entity entity : victim) {
-                DamageHandler.applyDirectDamage(attacker, entity, usedItem, 3, (float) attacker.getAttributeValue(Attributes.ATTACK_DAMAGE), filter);
+                DamageHandler.applyDirectDamage(attacker, entity, usedItem, 3, (float) attacker.getAttributeValue(Attributes.ATTACK_DAMAGE));
             }
 
             int type1 = random.nextInt(1, TYPE_AMOUNT);

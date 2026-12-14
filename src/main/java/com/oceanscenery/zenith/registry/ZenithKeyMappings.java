@@ -5,6 +5,7 @@ import com.oceanscenery.zenith.TheZenithMod;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import org.lwjgl.glfw.GLFW;
 
 public class ZenithKeyMappings {
     public static final Identifier CATEGORY_ID =
@@ -14,24 +15,24 @@ public class ZenithKeyMappings {
     public static final KeyMapping TOGGLE_BLACKLIST = new KeyMapping(
         "key.the_zenith_sword.attack_blacklist",
         KeyConflictContext.IN_GAME,
-        InputConstants.Type.KEYBOARD,
-        InputConstants.KEY_V,
+        InputConstants.Type.KEYSYM,
+        GLFW.GLFW_KEY_V,
         CATEGORY
     );
 
     public static final KeyMapping TOGGLE_SLOT = new KeyMapping(
         "key.the_zenith_sword.toggle_slot_openstate",
         KeyConflictContext.UNIVERSAL,
-        InputConstants.Type.KEYBOARD,
-        InputConstants.KEY_K,
+        InputConstants.Type.KEYSYM,
+        GLFW.GLFW_KEY_K,
         CATEGORY
     );
 
     public static final KeyMapping OPEN_GHOST_CONFIG = new KeyMapping(
         "key.the_zenith_sword.ghost_config",
         KeyConflictContext.IN_GAME,
-        InputConstants.Type.KEYBOARD,
-        InputConstants.KEY_J,
+        InputConstants.Type.KEYSYM,
+        GLFW.GLFW_KEY_J,
         CATEGORY
     );
 }

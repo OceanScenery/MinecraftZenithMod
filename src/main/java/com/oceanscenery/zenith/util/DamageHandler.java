@@ -166,7 +166,7 @@ public class DamageHandler {
                 }
             }
             damage = damage * (float) (Math.min(ConfigUtil.rangedFactor() * ((TheZenithMod.TERRA_LOADED && ZenithConfigs.ZENITH_CONFIG.enable_terra_damage_modifier.get()) ? 10 : 1), 1)) * scale;
-            victim.setInvulnerableTime(0);
+            victim.invulnerableTime = 0;
 
             StaticCollections.checkedVictims.clear();
 
@@ -211,7 +211,7 @@ public class DamageHandler {
 
             StaticCollections.checkedVictims.clear();
 
-            victim.setInvulnerableTime(0);
+            victim.invulnerableTime = 0;
             return true;
         } finally {
             inMethod.set(false);

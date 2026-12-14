@@ -33,7 +33,7 @@ public class TheZenithMod {
         ZenithAgentCallback.preload();
         ZenithAgentInstaller.install();
         ZenithDataComponents.DATA_COMPONENTS.register(modEventBus);
-        modContainer.registerConfig(ModConfig.Type.SYNCED, ZenithConfigs.CONFIG);
+        modContainer.registerConfig(ModConfig.Type.SERVER, ZenithConfigs.CONFIG);
         ZenithItems.ITEMS.register(modEventBus);
         ZenithCreativeTab.CREATIVE_TAB.register(modEventBus);
         ZenithEntities.ENTITIES.register(modEventBus);

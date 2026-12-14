@@ -1,47 +1,32 @@
 package com.oceanscenery.zenith.mixin.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.oceanscenery.zenith.registry.ZenithItems;
-import com.oceanscenery.zenith.util.ObjectUtil;
-import com.oceanscenery.zenith.util.client.ClientConfigUtil;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import com.oceanscenery.zenith.util.AttachmentUtil;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
-import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
-import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
+@Deprecated
 @Mixin(ItemInHandLayer.class)
 public class ItemInHandLayerMixin {
-    @Inject(
-        method = "submitArmWithItem",
+    /*
+    @Redirect(
+        method = "submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/ArmedEntityRenderState;FF)V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V"
+            target = "Lnet/minecraft/world/entity/LivingEntity;getMainHandItem()Lnet/minecraft/world/item/ItemStack;"
         )
     )
-    private void zenith$scaleThirdPersonZenith(
-        ArmedEntityRenderState state,
-        ItemStackRenderState itemState,
-        ItemStack itemStack,
-        HumanoidArm arm,
-        PoseStack poseStack,
-        SubmitNodeCollector submitNodeCollector,
-        int lightCoords,
-        CallbackInfo ci
-    ) {
-        if (!ObjectUtil.checkNonNull(poseStack, itemStack)) {
-            return;
+    private ItemStack zenith$getMainHandItem(LivingEntity entity) {
+        ItemStack original = entity.getMainHandItem();
+        if (!(entity instanceof Player player)) {
+            return original;
         }
-        if (itemStack.is(ZenithItems.ZENITH.get())) {
-            float size = ClientConfigUtil.zenithSize();
-            if (size != 1f) {
-                poseStack.scale(size, size, size);
-            }
-        }
+
+        return AttachmentUtil.getSlot(player).open() ? AttachmentUtil.getSlot(player).shadow() : original;
     }
+    */
 }

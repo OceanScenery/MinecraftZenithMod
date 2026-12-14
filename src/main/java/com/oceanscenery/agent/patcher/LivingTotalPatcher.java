@@ -27,8 +27,7 @@ public final class LivingTotalPatcher {
         "net/minecraft/client/renderer/entity/EntityRenderer",
         "net/minecraft/client/renderer/entity/layers/RenderLayer",
         "net/minecraft/client/model/EntityModel",
-        "net/minecraft/client/model/Model",
-        "net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer"
+        "net/minecraft/client/model/Model"
     );
     private static final String ENTITY_RENDER_STATE = "net/minecraft/client/renderer/entity/state/EntityRenderState";
     //常用的渲染参数
@@ -37,8 +36,7 @@ public final class LivingTotalPatcher {
         "com/mojang/blaze3d/vertex/PoseStack",
         "net/minecraft/client/renderer/SubmitNodeCollector",
         "net/minecraft/client/renderer/OrderedSubmitNodeCollector",
-        "net/minecraft/client/renderer/state/level/FirstPersonHandsAndItemsRenderState",
-        "net/minecraft/client/renderer/state/level/PlayerRenderState"
+        "net/minecraft/client/renderer/MultiBufferSource"
     );
 
     //用于保存一个类的父类，实现的接口以及声明的方法

@@ -87,7 +87,7 @@ public class ZenithProjectile extends Entity implements TraceableEntity {
 
     @Override
     public @NotNull PushReaction getPistonPushReaction() {
-        return PushReaction.IMMOVEABLE;
+        return PushReaction.IGNORE;
     }
 
     @Override
